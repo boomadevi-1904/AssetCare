@@ -1,0 +1,98 @@
+# Local security review and limitations
+
+This is a localhost learning environment using sample/test data. It is not an
+approved production deployment. No authentication, upload endpoint, public bucket,
+or mobile storage/database credential distribution was added.
+
+## MinIO provenance and maintenance
+
+Official community images for the final release could not be pulled anonymously
+from Docker Hub or Quay (HTTP 401). No untrusted mirror or alternative provider
+was substituted. Upstream's official repository is archived and source-only:
+[MinIO repository](https://github.com/minio/minio).
+
+The local Dockerfile pins:
+
+- Official source release `RELEASE.2025-10-15T17-29-55Z`.
+- Official Git commit `9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a`.
+- Source archive SHA-256 `45521908307306e925c98d629e1c17d78c8b72b6ee242b1bfb1409f7d8ee5841`.
+- Official ARM64-capable Go 1.26.10-bookworm image digest
+  `sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473`.
+- Dockerfile frontend digest; Go dependencies are constrained by upstream go.mod
+  and go.sum and compiled with readonly modules, trimpath, and fixed version flags.
+
+The runtime uses scratch plus the built binaries/certificates/license, UID 10001,
+no Linux capabilities, no-new-privileges, persistent storage, and localhost-only
+ports. The build helper does not change Docker logins or print credentials.
+The AGPL-3.0 license and official source are retained/referenced. The local patch
+is tracked; this is a modified local build, not an unmodified official image.
+
+## Known server vulnerabilities
+
+The final community release predates later published vulnerabilities. In
+particular, upstream describes authentication bypasses affecting unsigned-trailer
+uploads and Snowball extraction in all final community releases:
+[GHSA-hv4r-mvr4-25vw](https://github.com/minio/minio/security/advisories/GHSA-hv4r-mvr4-25vw),
+[GHSA-9c4q-hq6p-c237](https://github.com/minio/minio/security/advisories/GHSA-9c4q-hq6p-c237).
+The upstream workaround is to reject STREAMING-UNSIGNED-PAYLOAD-TRAILER requests.
+The tracked patch performs that rejection in request authentication middleware
+before S3 handler dispatch. Live verification confirmed a request of that type
+receives 403, while ordinary SDK operations continue working.
+
+This mitigation is not a comprehensive security patch or an audit of archived
+code. Other advisories include parsing/replication/identity-provider concerns; see
+[upstream advisories](https://github.com/minio/minio/security/advisories). Do not
+expose it publicly, enable extra integrations, ingest untrusted requests, or store
+real inspection photos/customer data. Ordinary anonymous reads were denied and
+the bucket has no public policy; that does not prove the server has no bypasses.
+A maintained storage/deployment decision is required before real-world use.
+
+## npm audit (executed after dependency installation)
+
+The audit reported **7 findings: 6 high, 1 moderate, 0 critical**. These totals
+include affected parent packages, not seven independent exploit scenarios.
+
+| Reported package/path | Severity | Concern |
+| --- | --- | --- |
+| prisma -> @prisma/config -> effect | High (three reported nodes) | Effect template-literal schema regex denial of service; Prisma CLI is a development dependency |
+| minio -> query-string -> decode-uri-component | High (three reported nodes including MinIO) | Malformed encoded-input decoding denial of service |
+| minio -> stream-json | Moderate | Deep parsing/filtering/comment handling and prototype pollution advisories |
+
+No `npm audit fix --force`, forced downgrade, release-candidate upgrade, or other
+breaking update was applied. The SDK version is pinned and Day 1 has no public
+upload/object endpoints; this limits exposure but does not remove the findings.
+Read the fresh advisory output and assess compatible upgrades/overrides with tests
+before adding untrusted traffic. `npm audit` should be rerun because advisory
+status changes; do not treat this snapshot as a clean audit.
+
+The install also noted optional fsevents and Prisma lifecycle scripts not yet
+approved by npm's local allow-scripts policy. Explicit Prisma validation/generation
+and the live migration succeeded. No broad script auto-approval was applied.
+A pg driver deprecation warning occurred in rollback/savepoint integration testing;
+checks passed, but the Prisma/pg path should be reviewed before a future pg 9 upgrade.
+
+## Secrets and network controls
+
+- Actual root/backend .env files are mode 600 and ignored. Templates/lockfiles,
+  source, schema, migrations, Dockerfiles, and tests remain eligible for Git.
+- Ignore rules protect env variants, credentials/service-account files, Firebase
+  admin SDK JSON, JWT/private signing key files, Android keystores, dependencies,
+  caches, logs, and build output. Future JWT_SECRET belongs in an ignored env file.
+- A final scan compares actual locally generated secret values against every
+  Git-eligible file and the built APK; it reports paths/counts only, never values.
+  Such a scan supplements review and cannot prove the absence of all possible secrets.
+- No connection strings, SDK error objects, or stack traces are returned or logged
+  by application error handlers. Responses contain fixed messages/statuses.
+- Database and storage remain host-loopback-only. Existing local PostgreSQL and
+  n8n configuration was not changed.
+- MinIO is private; initialization removes bucket policy grants. Presigned GETs
+  are short-lived. No permanent public URL, anonymous policy, or upload HTTP API
+  was created.
+- Flutter has only an API base URL. Android debug permits HTTP only for the three
+  documented local hosts; release cleartext is disabled. TLS validation stays on.
+- Development bootstrap/root accounts must be replaced by least-privilege runtime
+  accounts before broader deployment. Role checks and authentication are Day 2 work.
+
+No commit, push, destructive database command, volume deletion, or system prune
+was executed. The final repository review must still be approved by the user
+before creating the initial Git commit.

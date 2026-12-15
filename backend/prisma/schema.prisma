@@ -1,0 +1,128 @@
+generator client {
+  // Supported Prisma 7 generator for this plain-JavaScript backend.
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  TECHNICIAN
+  ADMIN
+}
+
+enum AssetCondition {
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum InspectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String         @db.VarChar(120)
+  email         String         @unique @db.VarChar(254)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  role          UserRole       @default(TECHNICIAN)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inspections   Inspection[]   @relation("TechnicianInspections")
+  reviews       Inspection[]   @relation("ReviewerInspections")
+  notifications Notification[]
+  deviceTokens  DeviceToken[]
+
+  @@map("users")
+}
+
+model Asset {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetCode   String       @unique @map("asset_code") @db.VarChar(64)
+  name        String       @db.VarChar(160)
+  category    String       @db.VarChar(100)
+  location    String       @db.VarChar(255)
+  description String?
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inspections Inspection[]
+
+  @@map("assets")
+}
+
+model Inspection {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientSubmissionId  String           @unique @map("client_submission_id") @db.Uuid
+  assetId             String           @map("asset_id") @db.Uuid
+  technicianId        String           @map("technician_id") @db.Uuid
+  condition           AssetCondition
+  remarks             String           @default("")
+  maintenanceRequired Boolean          @default(false) @map("maintenance_required")
+  latitude            Decimal?         @db.Decimal(9, 6)
+  longitude           Decimal?         @db.Decimal(9, 6)
+  status              InspectionStatus @default(PENDING)
+  reviewerId          String?          @map("reviewer_id") @db.Uuid
+  reviewRemarks       String?          @map("review_remarks")
+  reviewedAt          DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset               Asset            @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  technician          User             @relation("TechnicianInspections", fields: [technicianId], references: [id], onDelete: Restrict)
+  reviewer            User?            @relation("ReviewerInspections", fields: [reviewerId], references: [id], onDelete: Restrict)
+  attachments         Attachment[]
+  notifications       Notification[]
+
+  @@index([assetId, createdAt])
+  @@index([technicianId, createdAt])
+  @@index([status, createdAt])
+  @@index([reviewerId])
+  @@map("inspections")
+}
+
+model Attachment {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inspectionId     String     @map("inspection_id") @db.Uuid
+  objectKey        String     @unique @map("object_key") @db.VarChar(512)
+  originalFileName String     @map("original_file_name") @db.VarChar(255)
+  mimeType         String     @map("mime_type") @db.VarChar(100)
+  size             Int
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  inspection       Inspection @relation(fields: [inspectionId], references: [id], onDelete: Restrict)
+
+  @@index([inspectionId])
+  @@map("attachments")
+}
+
+model Notification {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  inspectionId String?     @map("inspection_id") @db.Uuid
+  title        String      @db.VarChar(160)
+  message      String
+  isRead       Boolean     @default(false) @map("is_read")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inspection   Inspection? @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([inspectionId])
+  @@map("notifications")
+}
+
+model DeviceToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique @db.VarChar(4096)
+  platform  String   @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}

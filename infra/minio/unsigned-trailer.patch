@@ -1,0 +1,17 @@
+--- a/cmd/auth-handler.go
++++ b/cmd/auth-handler.go
+@@ -618,6 +618,14 @@
+ 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+ 		tc, ok := r.Context().Value(mcontext.ContextTraceKey).(*mcontext.TraceCtxt)
+ 
++		// AssetCare local mitigation for GHSA-hv4r-mvr4-25vw and GHSA-9c4q-hq6p-c237.
++		// Reject the vulnerable request type before reaching any S3 handler.
++		// Regular signed SDK uploads and presigned GETs remain supported.
++		if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Amz-Content-Sha256")), "STREAMING-UNSIGNED-PAYLOAD-TRAILER") {
++			writeErrorResponse(r.Context(), w, errorCodes.ToAPIErr(ErrAccessDenied), r.URL)
++			return
++		}
++
+ 		aType := getRequestAuthType(r)
+ 		switch aType {
+ 		case authTypeSigned, authTypeSignedV2, authTypeStreamingSigned, authTypeStreamingSignedTrailer:

@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!healthcheck.go
+!unsigned-trailer.patch
