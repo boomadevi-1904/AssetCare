@@ -6,11 +6,12 @@
   modular, beginner-friendly, and explain meaningful WHAT/WHY/HOW decisions.
 - Mobile is Flutter/Dart with Provider and Dio. Backend is JavaScript ES modules
   with Express, Prisma 7.10.1, and the MinIO SDK.
-- Day 1 includes schema/migration/asset seed, private storage abstraction,
-  liveness/readiness, and the mobile status dashboard. Authentication, CRUD,
-  inspection/upload APIs, QR/camera/GPS, offline sync, and FCM require later tasks.
+- Day 2 includes authentication, role-based asset CRUD (soft deletion), secure
+  native sessions, in-memory browser sessions, and QR generation. Preserve Day 1
+  health/readiness and private storage. Inspection/upload APIs, QR scanning,
+  camera/GPS, offline sync, biometrics, registration and FCM require later tasks.
 - Do not commit, push, reset/drop databases, delete volumes, or run global prune.
-  The intended initial message is `chore: initialize AssetCare application and infrastructure`.
+  Day 1 baseline is a0f4245. Proposed Day 2 message: `feat: implement authentication and asset management`.
 
 ## Safety and conventions
 
@@ -58,3 +59,30 @@ and ADB forwarding before device launch. Detach Flutter with `d` after verificat
 so interactive processes do not block indefinitely. Stop only temporary servers
 started for verification. Report actual results, mocks, live checks, warnings, and
 blocked checks distinctly. See docs/day1-report.md and docs/security.md.
+
+
+## Day 2 security invariants
+
+- bcrypt uses configured cost 12 (runtime minimum 10) and rejects passwords over
+  72 UTF-8 bytes. Never persist passwords outside the explicitly ignored local
+  development provisioning input. Never log passwords, hashes, tokens or secrets.
+- JWT validation restricts HS256, issuer/audience, subject, jti, type and lifetime.
+  Every protected request loads the current user/role; never authorize from the
+  client or a stale token role alone. No public registration or refresh tokens.
+- Both roles read active assets; ADMIN alone mutates or sees inactive assets.
+  Codes are immutable after creation. DELETE must update isActive, never delete.
+- CORS allows explicit local frontend origins; use port 5173 for Chrome. Do not
+  restore wildcard CORS. Native clients without Origin still require authentication.
+- AuthProvider owns session lifecycle. Dio sends tokens only to the configured
+  backend and avoids redirects. Logout must clear secure storage and discard the
+  session-specific provider scope/Navigator; stale responses cannot revive it.
+- Android uses flutter_secure_storage without biometrics; web uses memory only,
+  never LocalStorage/sessionStorage. Temporary network failures preserve a saved
+  token pending validation; confirmed 401s clear it. Never show raw Dio errors.
+- Provision test accounts manually via scripts/setup-auth-env.py and npm run
+  dev:users; refuse production and do not update existing passwords/roles.
+- Preserve scoped Effect 3.22.1 override until upstream resolves its advisory.
+  Remaining MinIO findings are not a clean production audit; no forced/major fixes.
+- Day 2 schema needs no new migration. Keep existing migration/sample assets.
+  Run npm run verify:day2 against the local API for real account/asset checks;
+  it removes only its uniquely identified temporary asset.

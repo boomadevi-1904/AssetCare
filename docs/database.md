@@ -102,7 +102,7 @@ exist. A later lifecycle design may add soft deletion for users and reports.
 A phone can create a UUID when an inspection is drafted offline, then send the
 same ID on every retry. A unique database constraint prevents two rows for that
 submission even if a network response is lost and the phone sends it again.
-Day 2's eventual submission service must look up this ID, verify ownership and
+A future inspection submission service must look up this ID, verify ownership and
 payload consistency, and return the original result. The unique ID prepares
 idempotency; it does not itself implement offline synchronization or replay rules.
 
@@ -129,3 +129,13 @@ The seed upserts AST-001 (Office Printer), AST-002 (Dell Laptop), and AST-003
 duplicates. The live verification confirms all three. The integration test uses
 random temporary identifiers, checks related records and constraint failures with
 savepoints, and rolls back the full transaction; it leaves no test users/assets.
+
+
+## Day 2 usage
+
+No schema migration was required. Authentication normalizes emails before lookup
+and provisioning, selects safe user fields for responses, and loads the current
+role for authorization. Asset APIs enforce code immutability and soft deletion.
+The manual development-user CLI hashes generated/private-input passwords and
+preserves existing accounts on repeated execution. QR generation stores no new
+columns; the payload derives from the existing unique immutable assetCode.

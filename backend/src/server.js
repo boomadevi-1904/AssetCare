@@ -3,11 +3,13 @@ import app from './app.js';
 import { disconnectDatabase, readDatabaseUrl } from './config/database.js';
 import { readStorageConfig } from './config/storage.js';
 import { closeResources } from './services/shutdown.service.js';
+import { readAuthConfig } from './config/auth.js';
 
 // Fail on invalid configuration, but remain live if a configured dependency is down.
 try {
   readDatabaseUrl();
   readStorageConfig();
+  readAuthConfig();
 } catch {
   console.error('Invalid backend configuration. Check backend/.env; values are not logged.');
   process.exit(1);

@@ -10,8 +10,10 @@ Dio createApiClient() {
       sendTimeout: const Duration(seconds: 5),
       receiveTimeout: const Duration(seconds: 5),
       responseType: ResponseType.json,
+      followRedirects: false,
       // Readiness deliberately uses 503 for a valid partial-failure response.
-      validateStatus: (status) => status == 200 || status == 503,
+      validateStatus: (status) =>
+          status != null && ((status >= 200 && status < 300) || status == 503),
     ),
   );
 }

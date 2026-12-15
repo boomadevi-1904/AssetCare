@@ -1,0 +1,55 @@
+enum UserRole { admin, technician }
+
+class AppUser {
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+  });
+  final String id;
+  final String name;
+  final String email;
+  final UserRole role;
+  bool get isAdmin => role == UserRole.admin;
+  String get roleLabel => isAdmin ? 'ADMIN' : 'TECHNICIAN';
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    if ([
+      'id',
+      'name',
+      'email',
+    ].any((key) => json[key] is! String || (json[key] as String).isEmpty)) {
+      throw const FormatException('Invalid user response.');
+    }
+    final role = switch (json['role']) {
+      'ADMIN' => UserRole.admin,
+      'TECHNICIAN' => UserRole.technician,
+      _ => throw const FormatException('Invalid role.'),
+    };
+    return AppUser(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      email: json['email'] as String,
+      role: role,
+    );
+  }
+}
+
+class AuthResult {
+  const AuthResult(this.accessToken, this.user);
+  final String accessToken;
+  final AppUser user;
+  factory AuthResult.fromJson(Map<String, dynamic> json) {
+    if (json['accessToken'] is! String ||
+        (json['accessToken'] as String).isEmpty ||
+        (json['accessToken'] as String).length > 4096 ||
+        json['user'] is! Map<String, dynamic>) {
+      throw const FormatException('Invalid login response.');
+    }
+    return AuthResult(
+      json['accessToken'] as String,
+      AppUser.fromJson(json['user'] as Map<String, dynamic>),
+    );
+  }
+}

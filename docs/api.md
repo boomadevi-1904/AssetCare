@@ -1,73 +1,156 @@
-# Day 1 API contract
+# AssetCare API contract — Day 2
 
-Base URL locally: `http://127.0.0.1:5000`. The API is a host process bound to
-loopback. There are no authentication, CRUD, inspection, or upload endpoints yet.
+Local base: http://127.0.0.1:5000. All JSON bodies have a 32 KB transport limit.
+Authentication uses Authorization: Bearer <access-token>. Do not paste actual
+passwords/JWTs into terminal arguments, logs or documentation. Examples below are
+placeholders, not usable credentials. Use the app or npm run verify:day2 safely.
 
-## GET /api/health — liveness
+## Permission matrix
 
-HTTP 200:
+| Operation | ADMIN | TECHNICIAN |
+| --- | --- | --- |
+| GET /api/auth/me | Own profile | Own profile |
+| GET /api/assets | Active/inactive | Active only |
+| GET asset by ID/code | Active/inactive | Active only; inactive returns 404 |
+| POST /api/assets | Allowed | 403 |
+| PATCH /api/assets/:id | Allowed | 403 |
+| DELETE /api/assets/:id | Soft deactivate | 403 |
+| Public registration | Not implemented | Not implemented |
+
+Missing/invalid authentication is 401 before protected operations. Valid identity
+with insufficient permissions is 403. Authorization uses the current database
+role, not a user-supplied role or Flutter controls.
+
+## Authentication
+
+POST /api/auth/login accepts exactly email/password:
+
+```json
+{"email":"assigned@example.invalid","password":"<local-password>"}
+```
+
+Success is HTTP 200:
+
+```json
+{"accessToken":"<access-token>","user":{"id":"<uuid>","name":"Assigned User","email":"assigned@example.invalid","role":"TECHNICIAN"}}
+```
+
+Email is trimmed/lowercased and validated. Passwords are not trimmed and must be
+1–72 UTF-8 bytes; provisioning requires stronger minimums. Missing/invalid fields,
+arrays and unknown fields (including role) are 400. Unknown email and incorrect
+password have the same 401: Invalid email or password. Login is limited to ten
+attempts per IP per fifteen minutes; excessive attempts return 429.
+
+GET /api/auth/me returns HTTP 200 with the same safe user object wrapped in user.
+No endpoint returns passwordHash. Invalid/expired JWT or missing user is 401;
+database failure is 503. Authentication responses and authenticated data use
+Cache-Control: no-store. There is no refresh-token or server logout endpoint.
+See authentication.md for JWT/storage/lifecycle details.
+
+## Asset list
+
+GET /api/assets accepts these optional query fields:
+
+| Field | Rules/default |
+| --- | --- |
+| search | Up to 100 characters; case-insensitive match across code/name/category/location |
+| category | Up to 100 characters; case-insensitive exact category filter |
+| page | Positive integer, default 1, maximum 100000 |
+| pageSize | Positive integer, default 20, maximum 50 |
+| status | all/active/inactive; ADMIN defaults all, TECHNICIAN defaults active |
+
+TECHNICIAN explicitly requesting all/inactive gets 403. Category metadata contains
+only categories visible to the role. Ordering is assetCode ascending, then ID.
+Unknown query keys, arrays and malformed values are 400. Example:
+
+```text
+GET /api/assets?search=printer&category=Electronics&page=1&pageSize=20&status=active
+```
+
+HTTP 200 response shape:
+
+```json
+{
+  "data":[{"id":"<uuid>","assetCode":"AST-001","name":"Office Printer","category":"Electronics","location":"Administration Office","description":null,"isActive":true,"createdAt":"<ISO timestamp>","updatedAt":"<ISO timestamp>"}],
+  "pagination":{"page":1,"pageSize":20,"total":1,"totalPages":1,"hasNextPage":false},
+  "filters":{"categories":["Electronics"]},
+  "summary":null
+}
+```
+
+For ADMIN, summary is an object with totalAssets/activeAssets/inactiveAssets. These
+are real global asset counts, independent of the current list filter. TECHNICIAN
+receives null, so inactive counts are not disclosed. Empty lists return data=[];
+totalPages is zero when no rows match. Metadata is not fabricated in Flutter.
+
+## Asset detail and lookup
+
+GET /api/assets/:id requires a UUID. GET /api/assets/code/:assetCode accepts the
+normalized uppercase code. Both return HTTP 200 as {"asset":<asset object above>}.
+Invalid UUID/code is 400; missing asset is 404. TECHNICIAN receives the same 404
+for an inactive asset and a nonexistent asset. Lookup-by-code is declared before
+the ID route to avoid route ambiguity.
+
+## Create, edit, deactivate, reactivate
+
+POST /api/assets is ADMIN-only. Required strings: assetCode (1–64, uppercase
+letters/digits/hyphens/underscores, starts alphanumeric), name (160 max), category
+(100 max), location (255 max). Text is trimmed; blank required values are invalid.
+Optional description is null or up to 5000 characters; blank becomes null.
+Optional isActive is a Boolean and defaults true. Codes are normalized uppercase.
+
+```json
+{"assetCode":"AST-DEMO","name":"Demo Equipment","category":"Equipment","location":"Local Test Room","description":"Optional notes"}
+```
+
+Success: HTTP 201 and {"asset":<created asset>}. Duplicate code, including a code
+belonging to an inactive row, returns 409. It cannot be reused for another asset.
+
+PATCH /api/assets/:id is ADMIN-only. It accepts a nonempty subset of name,
+category, location, description, isActive with the same validation. assetCode is
+immutable: providing it, even unchanged, returns 400. Unknown fields are rejected.
+Success: HTTP 200 and {"asset":<updated asset>}.
+
+```json
+{"location":"New Test Room","description":null}
+```
+
+DELETE /api/assets/:id is ADMIN-only and returns HTTP 200 with the asset after
+setting isActive=false. It does not physically delete rows, change codes, or
+remove inspection references. Repeating it keeps the asset inactive. Reactivate:
+
+```text
+PATCH /api/assets/<uuid>
+```
+
+```json
+{"isActive":true}
+```
+
+## Errors and preserved diagnostics
+
+Errors consistently return {"error":"<safe message>"}. Statuses: 400 validation,
+401 authentication, 403 permissions, 404 unavailable asset/route, 409 duplicate,
+413 oversized JSON, 429 login throttling, 503 database/service unavailability,
+500 unexpected failure. Raw SQL/SDK errors, credentials and stack traces are not
+exposed. ORM queries are parameterized; editable properties are whitelisted.
+
+GET /api/health remains public HTTP 200 with the exact response:
 
 ```json
 {"status":"ok","service":"AssetCare API"}
 ```
 
-This existing response is unchanged. Liveness proves the HTTP application can
-respond. A database or storage outage does not make liveness fail: restarting a
-healthy API does not repair an unavailable dependency.
-
-## GET /api/health/ready — readiness
-
-When both dependency checks succeed, HTTP 200:
+GET /api/health/ready remains public HTTP 200 when both dependencies are connected:
 
 ```json
 {"status":"ready","services":{"database":"connected","storage":"connected"}}
 ```
 
-For example, if storage is unavailable, HTTP 503:
+Otherwise it returns 503 with status=not_ready and individual connected,
+unavailable or timeout values. Checks run concurrently with two-second result
+deadlines and underlying request limits. Liveness never queries dependencies.
+Readiness checks the real database and private bucket; it does not create them.
 
-```json
-{"status":"not_ready","services":{"database":"connected","storage":"unavailable"}}
-```
-
-Each service value is connected, unavailable, or timeout. Database readiness runs
-SELECT 1 with Prisma. Storage readiness authenticates to the configured bucket and
-checks that it has no granting bucket policy; a missing bucket or privacy failure
-also returns unavailable. Readiness does not create infrastructure as a side effect.
-
-The checks run concurrently, each with a two-second result deadline. The database
-pool has connection/statement/query limits; the SDK uses per-request abort signals
-(2.5 seconds) and no retries. A readiness timeout can be returned before its
-underlying request aborts; it does not imply cancellation of arbitrary injected
-mock promises. Late failures are handled, avoiding unhandled rejections.
-
-Only statuses are exposed. Raw database/SDK errors, credentials, connection URLs,
-and internal stack traces are omitted. Unknown routes return JSON 404. Malformed
-JSON requests return generic JSON 400. Unexpected middleware failures use a generic
-500 message and sanitized logging.
-
-## Flutter interpretation
-
-Dio first validates liveness, then fetches readiness. HTTP 503 is accepted for
-readiness so partial failure can be displayed accurately. The UI shows API
-connectivity from liveness, and database/storage connectivity from readiness. If
-liveness succeeds but the readiness request fails entirely, the API remains shown
-as connected while dependency statuses are unknown. A failed refresh clears stale
-results instead of implying services remain connected.
-
-The service validates response shapes, maps network/timeout failures to fixed
-friendly messages, and never displays raw server error content. Widget and Provider
-tests use injected fake services; Dio tests mock its adapter. The host smoke check
-and physical-device check use the actual API and actual dependency results.
-
-## Reusable storage functions (internal only)
-
-`getStorageService()` exposes checkConnectivity, bucketExists, ensureBucket,
-uploadObject, retrieveObject, deleteObject, and presignedAccessUrl. Object keys
-reject absolute paths, traversal, empty components, query strings, and backslashes.
-Uploads/retrievals currently support buffers up to 10 MB. Presigned GETs default
-to 60 seconds and are capped at 900. The private bucket is initialized explicitly
-with `npm run storage:init`; no public policy is ever enabled.
-
-There is deliberately no HTTP file API today. Future photo endpoints must authorize
-users, validate image contents/size, generate random object keys, and record keys
-and metadata in PostgreSQL. Never return MinIO secret credentials to a client.
+Internal storage helpers remain private; no upload/download HTTP API, public
+bucket, inspection API or camera-based QR scanning was added on Day 2.

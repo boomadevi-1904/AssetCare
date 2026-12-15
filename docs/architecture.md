@@ -1,6 +1,10 @@
 # Architecture and component responsibilities
 
-## Communication
+Day 2 adds authentication, role-based assets and QR display to the Day 1 service
+foundation. The first diagram documents the preserved diagnostics path; the final
+section describes the full authenticated application.
+
+## Diagnostics communication
 
 ```mermaid
 flowchart LR
@@ -68,7 +72,8 @@ separate from runtime client construction.
 PostgreSQL contains six related models: User, Asset, Inspection, Attachment,
 Notification, and DeviceToken. The checked-in initial migration creates tables,
 enums, indexes, uniqueness, foreign keys, and coordinate/size checks. The seed
-upserts sample assets by assetCode. No users or authentication exist yet.
+upserts sample assets by assetCode without creating users. Day 2 adds manual
+local-user provisioning and authentication separately.
 See database.md for the ER diagram, deletion rules, and offline submission IDs.
 
 MinIO stores bytes; PostgreSQL stores object metadata and keys. A future photo
@@ -102,7 +107,47 @@ read security.md before changing exposure or storing real data.
 
 ## Day 2 boundary
 
-Authentication/role checks, asset APIs, inspection submission/review, upload
-endpoints, QR/camera/GPS, offline synchronization, and FCM have not been
-implemented. Table definitions prepare those features without pretending they
-already work. dependency and account hardening is required before broader exposure.
+Day 2 extends the Day 1 boundary with authentication and asset management.
+Inspection submission/review, uploads, QR scanning, camera/GPS, offline sync and
+FCM remain unimplemented. Table definitions prepare those features without pretending they
+already work. Dependency and account hardening is required before broader exposure.
+
+
+## Day 2 authentication and assets
+
+```mermaid
+flowchart LR
+  Login[Login screen] --> Auth[AuthProvider]
+  Auth --> Tokens[TokenStore: Android secure / web memory]
+  Auth --> Dio[Dio + scoped auth interceptor]
+  Shell[Role dashboard / Assets / Profile] --> Assets[AssetsProvider]
+  Assets --> Dio
+  Dio --> Express[Express validation + rate limiting]
+  Express --> Identity[JWT verification + current DB user]
+  Identity --> Roles[Backend role authorization]
+  Roles --> Service[Asset service / Prisma]
+  Service --> PostgreSQL[(Existing assetcare database)]
+  Shell --> QR[qr_flutter: versioned asset identity]
+  Shell --> Diagnostics[Preserved Day 1 status screen]
+```
+
+The main app restores a session before selecting a role dashboard. Authenticated
+Navigator/provider scopes include the session generation, so logout/relogin also
+discards old protected routes and cached assets for the same user. Dio strips
+credentials from external destinations, avoids redirects and centralizes current
+session 401 handling. Passwords remain transient form inputs; native tokens are
+encrypted by the secure-storage plugin, while browser tokens are deliberately
+nonpersistent. Temporary restoration failures do not erase a valid saved session.
+
+Backend authentication determines identity; authorization loads the current User
+role for every protected request and applies administrator-only mutations. Both
+roles browse active assets. ADMIN can also view inactive assets and gets real
+aggregate statistics. Services use the existing shared Prisma pool. No migration,
+public registration, refresh tokens, upload API or inspection submission was needed.
+
+CRUD stands for create/read/update/delete. Here DELETE means soft deletion:
+isActive=false. Historical references and immutable asset codes survive, preserving
+printed QR identities. Flutter generates ASSETCARE:V1:<assetCode> dynamically, and
+the future scanner will call the authenticated lookup-by-code API. No camera or
+scanner is implemented. See authentication.md, api.md and qr-payload.md for the
+contracts and security boundaries; day2-report.md records actual verification.

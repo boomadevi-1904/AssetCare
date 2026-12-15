@@ -1,5 +1,8 @@
 # Day 1 implementation and verification report
 
+Historical completion record. Day 1 was subsequently committed as a0f4245;
+[day2-report.md](day2-report.md) documents the current development phase.
+
 Date: 2026-12-15. Day 1 implementation is complete for local learning, with
 explicit security warnings below. This report supersedes the earlier phase
 checkpoints. No Git commit or push has been made.

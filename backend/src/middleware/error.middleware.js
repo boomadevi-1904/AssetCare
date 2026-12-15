@@ -1,3 +1,5 @@
+import { ApiError } from '../utils/api-error.js';
+
 export function notFound(req, res) {
   res.status(404).json({ error: 'Route not found' });
 }
@@ -9,9 +11,10 @@ export function errorHandler(error, req, res, next) {
   }
 
   // Database and SDK error objects may contain connection details. Never log them.
-  console.error('Request failed; internal details withheld.');
-  const status = error.status === 400 ? 400 : 500;
+  const expected = error instanceof ApiError;
+  const status = expected ? error.status : [400, 413, 415].includes(error.status) ? error.status : 500;
+  if (!expected && status >= 500) console.error('Request failed; internal details withheld.');
   res.status(status).json({
-    error: status === 400 ? 'Invalid request' : 'Internal server error',
+    error: expected ? error.message : status < 500 ? 'Invalid request' : 'Internal server error',
   });
 }

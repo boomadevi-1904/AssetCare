@@ -13,7 +13,9 @@ import 'helpers/fake_health_api.dart';
 
 void main() {
   testWidgets('shows AssetCare welcome content', (tester) async {
-    await tester.pumpWidget(AssetCareApp(healthApi: FakeHealthApi()));
+    await tester.pumpWidget(
+      AssetCareApp(diagnosticsOnly: true, healthApi: FakeHealthApi()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('AssetCare'), findsOneWidget);
@@ -64,7 +66,9 @@ void main() {
   ) async {
     final request = Completer<HealthResponse>();
     final api = FakeHealthApi()..pendingHealth = request.future;
-    await tester.pumpWidget(AssetCareApp(healthApi: api));
+    await tester.pumpWidget(
+      AssetCareApp(diagnosticsOnly: true, healthApi: api),
+    );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('Connected'), findsNothing);
     request.complete(
@@ -83,7 +87,9 @@ void main() {
         database: ServiceConnection.connected,
         storage: ServiceConnection.unavailable,
       );
-    await tester.pumpWidget(AssetCareApp(healthApi: api));
+    await tester.pumpWidget(
+      AssetCareApp(diagnosticsOnly: true, healthApi: api),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Services need attention'), findsOneWidget);
     expect(find.text('Connected'), findsNWidgets(2));
@@ -100,7 +106,9 @@ void main() {
 
   testWidgets('network failure is friendly and retry recovers', (tester) async {
     final api = FakeHealthApi()..failHealth = true;
-    await tester.pumpWidget(AssetCareApp(healthApi: api));
+    await tester.pumpWidget(
+      AssetCareApp(diagnosticsOnly: true, healthApi: api),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Cannot reach AssetCare. Please retry.'), findsOneWidget);
     expect(find.text('Connected'), findsNothing);

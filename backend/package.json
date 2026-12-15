@@ -22,19 +22,29 @@
     "db:seed": "prisma db seed",
     "db:verify": "node scripts/verify-database.js",
     "test:integration": "node --test test/integration/*.test.js",
-    "check": "node scripts/check-syntax.js"
+    "check": "node scripts/check-syntax.js",
+    "dev:users": "node scripts/provision-users.js",
+    "verify:day2": "node scripts/verify-day2.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bcrypt": "6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "8.7.6",
     "helmet": "^9.0.0",
+    "jsonwebtoken": "9.0.3",
     "minio": "8.0.7"
   },
   "devDependencies": {
     "nodemon": "3.1.11",
     "prisma": "7.10.1"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }

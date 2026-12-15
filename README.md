@@ -4,10 +4,11 @@ AssetCare is a QR-based asset inspection and maintenance application. Technician
 will inspect assets and submit photos and GPS information; administrators will
 manage assets and approve or reject reports.
 
-Day 1 provides a Flutter service-status dashboard, Express liveness/readiness APIs,
-a migrated PostgreSQL schema with sample assets, and private MinIO storage.
-Authentication, asset CRUD, inspection/upload APIs, QR scanning, camera, GPS,
-SQLite/offline sync, and FCM are future work.
+Day 2 adds email/password login, signed access tokens, backend role permissions,
+asset management with soft deletion, and dynamic asset QR display. The Flutter app
+now has role-based Home/Assets/Profile tabs and retains Day 1 diagnostics under
+Profile. Inspection/upload APIs, QR scanning, camera/GPS, offline sync, and FCM
+remain future work. Day 1 baseline commit: a0f4245.
 
 ## Start locally
 
@@ -15,6 +16,7 @@ From the repository root:
 
 ```sh
 python3 scripts/setup-env.py
+python3 scripts/setup-auth-env.py
 python3 scripts/build-minio.py
 docker compose config --quiet
 docker compose up -d --no-build --pull never --wait postgres minio
@@ -24,10 +26,13 @@ npm run db:generate
 npm run db:migrate
 npm run db:seed
 npm run storage:init
+npm run dev:users
 npm run dev
 ```
 
-The generator preserves existing credentials and API settings. Its actual `.env`
+The generators preserve existing credentials and API settings. Open ignored
+backend/.env privately to obtain/configure the two development login accounts;
+passwords are never printed. Repeating provisioning does not reset them. Its actual `.env`
 files are ignored; `.env.example` files contain placeholders. Never publish
 expanded Compose configuration or credentials.
 
@@ -61,7 +66,9 @@ production-hardened storage system. See [security limitations](docs/security.md)
 ## Technology
 
 Flutter 3.50.2 / Dart 3.14.2; Provider; Dio; Node.js 26.6.0 / npm 11.18.0; Express;
-Prisma CLI/Client/pg adapter 7.10.1; PostgreSQL 17.12; MinIO SDK 8.0.7; Docker Compose.
+Prisma CLI/Client/pg adapter 7.10.1; PostgreSQL 17.12; MinIO SDK 8.0.7; bcrypt 6.0.0;
+jsonwebtoken 9.0.3; express-rate-limit 8.7.6; flutter_secure_storage 11.2.0;
+qr_flutter 4.1.0; Docker Compose.
 All authored backend code is JavaScript ES modules. Prisma 7's supported
 `prisma-client-js` generator keeps the client usable by this JavaScript project;
 CLI connection settings live in `prisma.config.js`.
@@ -106,4 +113,29 @@ docker-compose.yml
 Read [setup](docs/setup.md), [architecture](docs/architecture.md),
 [database design](docs/database.md), [API contract](docs/api.md), and the
 [Day 1 verification report](docs/day1-report.md). Follow [AGENTS.md](AGENTS.md) for
-project development rules. No commit or push has been made.
+project development rules. Day 1 is committed; Day 2 changes remain uncommitted and will not be pushed without approval.
+
+
+## Day 2 authentication and assets
+
+ADMIN can create, update, deactivate/reactivate, and view all assets. TECHNICIAN
+can browse active assets only. Both can view their own profile. Backend middleware
+always enforces permissions; Flutter controls are only a convenience. Asset codes
+are immutable so printed QR labels stay valid. DELETE sets isActive=false.
+
+Read [authentication](docs/authentication.md), [API formats](docs/api.md),
+[QR contract](docs/qr-payload.md), and [Day 2 report](docs/day2-report.md).
+The compatible Effect override reduced npm audit to 4 findings (3 high, 1 moderate),
+all in the MinIO SDK dependency path; see the updated security review.
+
+For local Chrome development, use a fixed allowed origin:
+
+```sh
+cd mobile
+flutter run -d chrome --web-port=5173 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+```
+
+Chrome sessions are memory-only and end on reload. Android uses secure token
+storage and validates restored sessions through /api/auth/me. To verify backend
+login and asset permissions safely: `cd backend` then `npm run verify:day2` while
+the API runs. No passwords or JWTs are printed.

@@ -1,0 +1,9 @@
+{
+  "name": "AssetCare",
+  "short_name": "AssetCare",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F3FAF5",
+  "theme_color": "#166534",
+  "description": "AssetCare local development client"
+}

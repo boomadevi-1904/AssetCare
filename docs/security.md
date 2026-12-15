@@ -1,4 +1,45 @@
-# Local security review and limitations
+# Current security status — Day 2
+
+Day 1 details below are historical where marked. The compatible scoped override
+of Effect from 3.20.0 to 3.22.1 resolved the Prisma/config advisory path without
+upgrading Prisma 7.10.1. Existing unit/integration tests, Prisma validation/status,
+and live private storage checks passed after that change. No audit fix --force or
+major upgrade was performed.
+
+The final all-dependency and --omit=dev audits both report **4 findings: 3 high,
+1 moderate**, all in the production MinIO SDK path: direct minio@8.0.7 (high),
+transitive query-string/decode-uri-component (high), and stream-json (moderate).
+There is no compatible in-range fix for those remaining paths; the proposed major
+SDK/dependency changes were not forced. They remain a blocker to claiming a clean
+production deployment, not a discovered bcrypt/JWT authentication-path vulnerability.
+
+The initial seven findings were not exclusively development-only: Prisma Client's
+optional Prisma peer causes the CLI/config path to appear in npm's production
+resolution as well. Day 1's earlier development-only characterization is corrected
+here. The remaining parsers are not used to parse login bodies, sign/verify JWTs,
+or hash/compare passwords. MinIO remains localhost learning/test-data storage with
+no public upload API; limiting reachability is not the same as fixing vulnerabilities.
+
+New authentication dependencies bcrypt 6.0.0, jsonwebtoken 9.0.3, and express-rate-limit
+8.7.6 introduced no audit findings in the executed audit. Authentication uses cost
+12 hashes, byte-limited passwords, explicit JWT claims/algorithm checks, throttling,
+and current-database-role authorization. No plaintext passwords are stored in DB
+or client persistence. Strong local provisioning inputs live only in ignored mode
+600 env files and are never printed.
+
+CORS now permits only configured local browser origins, with no production wildcard.
+Tokens are sent only to the configured API, redirects are disabled, and errors are
+sanitized. Native secure storage excludes app backup; browser sessions use memory
+only. Logout removes the session/provider/Navigator scope; stateless JWT revocation
+is deliberately not implemented. See authentication.md and day2-report.md.
+
+The archived-server limitations below still apply. JWT lifetime/revocation, shared
+rate limiting, least-privilege infrastructure accounts, TLS deployment and maintained
+storage/dependency choices need review before public or real-data use.
+
+---
+
+# Historical Day 1 local security review and limitations
 
 This is a localhost learning environment using sample/test data. It is not an
 approved production deployment. No authentication, upload endpoint, public bucket,
