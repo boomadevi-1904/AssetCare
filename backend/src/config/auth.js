@@ -10,7 +10,17 @@ export function readAuthConfig(source = process.env) {
   const issuer = source.JWT_ISSUER || 'assetcare-api';
   const audience = source.JWT_AUDIENCE || 'assetcare-mobile';
   if (issuer.length > 128 || audience.length > 128) throw new Error('Invalid JWT identity settings.');
-  return { secret: Buffer.from(secret, 'hex'), ttl, rounds, issuer, audience };
+  const pepper = source.AUTH_PEPPER;
+  if (typeof pepper !== 'string' || !/^[a-f0-9]{64}$/.test(pepper) || pepper === secret) throw new Error('Configure an independent AUTH_PEPPER (32 random bytes, hex).');
+  const bounded = (key, fallback, min, max) => {
+    const value = Number(source[key] ?? fallback);
+    if (!Number.isInteger(value) || value < min || value > max) throw new Error(`Invalid ${key}.`);
+    return value;
+  };
+  return { secret: Buffer.from(secret, 'hex'), pepper: Buffer.from(pepper, 'hex'), ttl, rounds, issuer, audience,
+    maxAttempts: bounded('AUTH_MAX_ATTEMPTS', 5, 3, 10),
+    lockSeconds: bounded('AUTH_LOCK_SECONDS', 900, 60, 86400),
+    activationTtl: bounded('AUTH_ACTIVATION_TTL_SECONDS', 300, 60, 600) };
 }
 
 export function allowedOrigins(source = process.env) {

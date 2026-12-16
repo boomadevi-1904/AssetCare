@@ -151,3 +151,26 @@ printed QR identities. Flutter generates ASSETCARE:V1:<assetCode> dynamically, a
 the future scanner will call the authenticated lookup-by-code API. No camera or
 scanner is implemented. See authentication.md, api.md and qr-payload.md for the
 contracts and security boundaries; day2-report.md records actual verification.
+
+## Day 3 current architecture (supersedes future-native/Day 2 provisioning notes)
+
+A single Flutter app selects ADMIN or TECHNICIAN authentication and role-based
+navigation. AuthProvider owns token lifecycle, secure registration, lock and local
+biometric gate. Android uses secure storage; browser uses memory only. Protected
+Navigator/Provider scopes are discarded on logout/lock/user change. Dio attaches
+credentials only to the configured backend and excludes public technician login
+requests from stale-session handling.
+
+Express routes map URLs, controllers validate/shape HTTP, services implement
+transactions and config validates infrastructure/security values. One shared
+Prisma pool remains. Session service issues/validates JWTs; auth service verifies
+ADMIN; technician auth service manages one-time challenges, PIN/device setup and
+login; technician service manages safe ADMIN records and audit/revocation.
+SecurityAudit stores identities/action/time only. Private storage and dependency
+health/readiness remain separate from authentication.
+
+Native services wrap camera, permissions, one-shot position and OS biometrics.
+PreparationProvider owns a user-and-scope-specific private photo namespace and
+in-memory draft. Scan and active asset detail reuse existing lookup APIs. No
+inspection submission, upload, review, offline database or FCM implementation is
+introduced. See authentication.md and native-features.md for limitations.

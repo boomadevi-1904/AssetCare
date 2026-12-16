@@ -16,5 +16,6 @@ export function errorHandler(error, req, res, next) {
   if (!expected && status >= 500) console.error('Request failed; internal details withheld.');
   res.status(status).json({
     error: expected ? error.message : status < 500 ? 'Invalid request' : 'Internal server error',
+    ...(expected && ['DEVICE_REVOKED', 'ACCOUNT_DISABLED', 'REACTIVATION_REQUIRED'].includes(error.code) ? { code: error.code } : {}),
   });
 }

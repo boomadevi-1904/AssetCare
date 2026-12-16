@@ -1,7 +1,15 @@
 import 'package:dio/dio.dart';
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.message, {this.status});
+  const ApiFailure(this.message, {this.status, this.code});
+  final String? code;
+  bool get requiresReactivation =>
+      status == 401 &&
+      const {
+        'DEVICE_REVOKED',
+        'ACCOUNT_DISABLED',
+        'REACTIVATION_REQUIRED',
+      }.contains(code);
   final String message;
   final int? status;
 }
@@ -24,14 +32,14 @@ class ApiGateway {
         options: Options(method: method),
       );
       if (response.statusCode == null || response.statusCode! >= 300) {
-        throw _failure(response.statusCode);
+        throw _failure(response.statusCode, response.data);
       }
       if (response.data is! Map<String, dynamic>) {
         throw const ApiFailure('The server returned an unexpected response.');
       }
       return response.data! as Map<String, dynamic>;
     } on DioException catch (error) {
-      throw _failure(error.response?.statusCode);
+      throw _failure(error.response?.statusCode, error.response?.data);
     } on ApiFailure {
       rethrow;
     } catch (_) {
@@ -39,14 +47,34 @@ class ApiGateway {
     }
   }
 
-  ApiFailure _failure(int? status) => ApiFailure(switch (status) {
-    400 => 'Check the entered values and try again.',
-    401 => 'Your session is invalid or expired. Please sign in.',
-    403 => 'You do not have permission to do this.',
-    404 => 'The requested asset is unavailable.',
-    409 => 'That asset code already exists.',
-    429 => 'Too many login attempts. Please try again later.',
-    503 => 'The service is temporarily unavailable. Please retry.',
-    _ => 'Cannot reach AssetCare. Check your connection and retry.',
-  }, status: status);
+  ApiFailure _failure(int? status, [Object? data]) {
+    final candidate = data is Map ? data['code'] : null;
+    final code =
+        status == 401 &&
+            const {
+              'DEVICE_REVOKED',
+              'ACCOUNT_DISABLED',
+              'REACTIVATION_REQUIRED',
+            }.contains(candidate)
+        ? candidate as String
+        : null;
+    if (code != null) {
+      return ApiFailure(
+        'Device access ended. Contact ADMIN for a new activation code.',
+        status: status,
+        code: code,
+      );
+    }
+    return ApiFailure(switch (status) {
+      400 => 'Check the entered values and try again.',
+      401 => 'Your session is invalid or expired. Please sign in.',
+      403 => 'You do not have permission to do this.',
+      404 => 'The requested asset is unavailable.',
+      409 => 'A unique value already exists or the account requires an update.',
+      423 => 'Account temporarily locked. Try later or contact ADMIN.',
+      429 => 'Too many login attempts. Please try again later.',
+      503 => 'The service is temporarily unavailable. Please retry.',
+      _ => 'Cannot reach AssetCare. Check your connection and retry.',
+    }, status: status);
+  }
 }

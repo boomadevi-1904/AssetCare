@@ -5,6 +5,7 @@ import 'package:assetcare/core/theme/app_theme.dart';
 import 'package:assetcare/features/auth/models/app_user.dart';
 import 'package:assetcare/features/auth/providers/auth_provider.dart';
 import 'package:assetcare/features/auth/services/token_store.dart';
+import 'package:assetcare/features/auth/services/registration_store.dart';
 import 'package:assetcare/features/assets/providers/assets_provider.dart';
 import 'package:assetcare/features/assets/screens/asset_form_screen.dart';
 import 'package:assetcare/main.dart';
@@ -27,6 +28,8 @@ void main() {
         AssetCareApp(authProvider: auth, assetsApi: FakeAssetsApi()),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin Login'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('login-email')),
         'test@example.invalid',
@@ -48,7 +51,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Admin Login'), findsOneWidget);
     },
   );
 
@@ -60,6 +63,8 @@ void main() {
     await tester.pumpWidget(
       AssetCareApp(authProvider: auth, assetsApi: FakeAssetsApi()),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Admin Login'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
@@ -97,7 +102,24 @@ void main() {
       (tester) async {
         final store = MemoryTokenStore();
         await store.write('opaque-test-session');
-        final auth = AuthProvider(FakeAuthApi(role: role), store);
+        final registrations = RegistrationStore();
+        if (role == UserRole.technician) {
+          await registrations.write({
+            'phoneNumber': '+15555550123',
+            'deviceId': 'synthetic-device',
+            'deviceCredential': 'synthetic-secret',
+          });
+        }
+        final auth = AuthProvider(
+          FakeAuthApi(role: role),
+          store,
+          registrationStore: registrations,
+        );
+        await auth.restoreSession();
+        if (role == UserRole.technician) {
+          expect(auth.status, AuthStatus.locked);
+          await auth.unlockPin('049273');
+        }
         addTearDown(auth.dispose);
         await tester.pumpWidget(
           AssetCareApp(authProvider: auth, assetsApi: FakeAssetsApi()),
@@ -208,12 +230,12 @@ void main() {
         );
         await auth.logout();
         await tester.pumpAndSettle();
-        expect(find.text('Sign in'), findsOneWidget);
+        expect(find.text('Admin Login'), findsOneWidget);
         expect(find.byType(QrImageView), findsNothing);
         expect(await store.read(), isNull);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.text('Sign in'), findsOneWidget);
+        expect(find.text('Admin Login'), findsOneWidget);
       },
     );
   }
@@ -240,7 +262,7 @@ void main() {
 
     final store = MemoryTokenStore();
     await store.write('opaque-test-session');
-    final auth = AuthProvider(FakeAuthApi(), store);
+    final auth = AuthProvider(FakeAuthApi(role: UserRole.admin), store);
     addTearDown(auth.dispose);
     await tester.pumpWidget(AssetCareApp(authProvider: auth, assetsApi: api));
     await tester.pumpAndSettle();

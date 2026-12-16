@@ -8,8 +8,7 @@
   with Express, Prisma 7.10.1, and the MinIO SDK.
 - Day 2 includes authentication, role-based asset CRUD (soft deletion), secure
   native sessions, in-memory browser sessions, and QR generation. Preserve Day 1
-  health/readiness and private storage. Inspection/upload APIs, QR scanning,
-  camera/GPS, offline sync, biometrics, registration and FCM require later tasks.
+  health/readiness and private storage. Day 3 adds admin-managed technician onboarding, PIN/device sessions and native preparation. Inspection submission/uploads, offline sync and FCM remain deferred.
 - Do not commit, push, reset/drop databases, delete volumes, or run global prune.
   Day 1 baseline is a0f4245. Proposed Day 2 message: `feat: implement authentication and asset management`.
 
@@ -79,10 +78,28 @@ blocked checks distinctly. See docs/day1-report.md and docs/security.md.
 - Android uses flutter_secure_storage without biometrics; web uses memory only,
   never LocalStorage/sessionStorage. Temporary network failures preserve a saved
   token pending validation; confirmed 401s clear it. Never show raw Dio errors.
-- Provision test accounts manually via scripts/setup-auth-env.py and npm run
-  dev:users; refuse production and do not update existing passwords/roles.
+- Never provision accounts through environment variables. Use explicit interactive admin:bootstrap once on fresh databases; admin:recover is controlled local operator recovery. ADMIN manages technicians.
 - Preserve scoped Effect 3.22.1 override until upstream resolves its advisory.
   Remaining MinIO findings are not a clean production audit; no forced/major fixes.
-- Day 2 schema needs no new migration. Keep existing migration/sample assets.
-  Run npm run verify:day2 against the local API for real account/asset checks;
-  it removes only its uniquely identified temporary asset.
+- Day 3 migration is additive; preserve both migrations and sample assets. Run verify:day3 for live onboarding checks; it cleans only its uniquely identified temporary technician. Integration tests intentionally roll back.
+
+## Day 3 invariants
+
+- Technician password login is disabled. No public registration or SMS simulation.
+- AUTH_PEPPER is independent from JWT_SECRET; never log or commit either.
+- PIN belongs to RegisteredDevice; DeviceToken remains reserved for FCM.
+- User-row locking serializes activation/reset/revocation. Keep the partial unique
+  active-device index and session checks on every protected request.
+- Preserve explicit safe field selections. Never expose any credential hash.
+- Sensitive ADMIN actions require password reauthentication within five minutes.
+- local_auth unlocks only an existing server-validated session; never mint a JWT
+  from a local biometric result. Never persist PINs.
+- Private preparation is user-scoped and never submitted/uploaded today. Cleanup
+  must preserve live scope leases, active captures, other UUID owners, symlinks
+  and unknown files. Draft state remains memory-only.
+- Preserve terminal revocation codes and generation guards. Network failure or
+  ordinary session expiry must not erase the registered device credential.
+- Existing integration suites use rollback. The dedicated test:concurrency suite
+  requires visible committed fixtures for independent connections and cleans
+  only exact marker-checked test accounts in finally; never clear original data.
+- Read docs/day3-report.md for verification gaps before claiming completion.

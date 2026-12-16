@@ -154,3 +154,59 @@ Readiness checks the real database and private bucket; it does not create them.
 
 Internal storage helpers remain private; no upload/download HTTP API, public
 bucket, inspection API or camera-based QR scanning was added on Day 2.
+
+## Day 3 current authentication and technician APIs
+
+This section supersedes Day 2 technician password login and verify:day2 examples.
+All protected endpoints validate a revocable session. No registration endpoint
+exists. `/api/auth/login` is ADMIN email/password only. `/api/auth/me` returns safe
+current profile fields; `/api/auth/logout` revokes the current session.
+
+| Method/path | Input or behavior |
+| --- | --- |
+| POST /api/auth/reauthenticate | ADMIN password; confirms current session for five minutes |
+| GET /api/technicians | ADMIN: search, status, page, pageSize; data/pagination/real summary |
+| GET /api/technicians/:id | Safe technician profile |
+| POST /api/technicians | name, phoneNumber, optional employeeId/email; server role TECHNICIAN |
+| PATCH /api/technicians/:id | Same editable fields, recent ADMIN reauthentication |
+| POST /api/technicians/:id/deactivate | Revoke access, preserve history |
+| POST /api/technicians/:id/reactivate | Enable account without reviving credentials |
+| POST /api/technicians/:id/activation-code | Issue one-time admin-handoff code |
+| POST /api/technicians/:id/reset-pin | Revoke access and issue PIN_RESET code |
+| POST /api/technicians/:id/unlock | Clear persisted PIN failure/lock state |
+| GET /api/technicians/:id/devices | Safe registration metadata |
+| POST /api/technicians/:id/devices/:deviceId/revoke | Revoke device/sessions |
+| POST /api/auth/technician/verify-activation | phoneNumber, code; returns scoped onboardingCredential/purpose/expiresAt |
+| POST /api/auth/technician/set-pin | onboardingCredential, pin, confirmation, deviceIdentifier UUID, deviceName, platform=android |
+| POST /api/auth/technician/pin-login | phoneNumber, deviceId, deviceCredential, six-digit string pin |
+| POST /api/auth/technician/logout | Revoke technician session, retain registration |
+| POST /api/auth/technician/deregister | Revoke account's device access and sessions |
+
+Technician management is ADMIN-only. All action POSTs and profile PATCH require
+recent password reauthentication. Issuance alone returns code, technicianName,
+phoneNumber, purpose, expiresAt and delivery=ADMIN_HANDOFF. Ordinary profiles never
+return it. Setup returns accessToken, safe user, safe device and one-time
+**deviceCredential**; treat the entire response as sensitive and do not log it.
+PIN login returns accessToken/user. The onboarding credential is not an access JWT.
+
+Validation rejects unknown fields, arbitrary roles, missing country codes, invalid
+identities and weak/mismatched PINs. 400 invalid input; 401 invalid authentication;
+403 role/recent-auth restriction; 404 unavailable record; 409 identity conflict or
+missing active-phone prerequisite; 423 temporary PIN lock; 429 IP throttling;
+503 database unavailable. Responses/logs never expose raw database errors.
+
+
+### Terminal device-state responses
+
+HTTP 401 may include an allowlisted `code`: DEVICE_REVOKED, ACCOUNT_DISABLED or
+REACTIVATION_REQUIRED. Protected API responses require a valid signed JWT and its
+matching stored session/device before disclosing that state. PIN login discloses
+it only after validating the random device secret. Phone-only, missing-device,
+wrong-secret and ordinary incorrect-PIN failures remain generic; network/503
+responses never masquerade as revocation. Ordinary session logout/expiry is a
+401 without a terminal device code, so local registration remains reusable.
+
+Clients must accept these codes only as the documented protocol, never reflect
+arbitrary server messages, and ignore stale-generation or external-origin errors.
+Terminal responses trigger local registration cleanup and new ADMIN activation;
+they grant no access. Ordinary list/detail responses remain credential-free.

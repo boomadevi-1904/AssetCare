@@ -1,4 +1,5 @@
 import express from 'express';
+import { createTechnicianRoutes } from './routes/technician.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createHealthRoutes } from './routes/health.routes.js';
@@ -22,6 +23,7 @@ export function createApp(readinessOptions, options = {}) {
   app.use('/api', createHealthRoutes(readinessOptions));
   app.use('/api/auth', createAuthRoutes(options));
   app.use('/api/assets', createAssetRoutes(options));
+  app.use('/api/technicians', createTechnicianRoutes(options));
   app.use(notFound);
   app.use(errorHandler);
 

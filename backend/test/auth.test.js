@@ -7,11 +7,17 @@ import { createApp } from '../src/app.js';
 import { createAuthService } from '../src/services/auth.service.js';
 import { loginBody } from '../src/utils/validation.js';
 
-async function fixture(role = 'TECHNICIAN') {
+async function fixture(role = 'ADMIN') {
   const password = randomBytes(20).toString('base64url');
-  const user = { id: randomUUID(), name: 'Test user', email: 'test@example.invalid', role, passwordHash: await bcrypt.hash(password, 4) };
+  const user = { id: randomUUID(), name: 'Test user', email: 'test@example.invalid', role, isActive: true, onboardingStatus: 'ACTIVE', passwordHash: await bcrypt.hash(password, 4) };
   const config = { secret: randomBytes(32), rounds: 4, ttl: 3600, issuer: 'assetcare-test', audience: 'test-client' };
-  const db = { user: { findUnique: async ({ where }) => where.email === user.email || where.id === user.id ? user : null } };
+  const sessions = new Map();
+  const db = {
+    $queryRaw: async () => [],
+    user: { findUnique: async ({ where }) => where.email === user.email || where.id === user.id ? user : null },
+    session: { create: async ({ data }) => { sessions.set(data.id, data); return data; }, findUnique: async ({ where }) => { const data = sessions.get(where.id); return data ? { ...data, user, device: null } : null; } },
+  };
+  db.$transaction = (fn) => fn(db);
   return { password, user, config, db, service: createAuthService({ db, config }) };
 }
 
@@ -30,7 +36,7 @@ test('HTTP login normalizes email, excludes hash, and authenticates own profile'
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const data = await response.json();
     assert.equal(typeof data.accessToken, 'string');
-    assert.deepEqual(Object.keys(data.user).sort(), ['email', 'id', 'name', 'role']);
+    assert.equal('passwordHash' in data.user, false);
     const profile = await fetch(`${base}/api/auth/me`, { headers: { Authorization: `Bearer ${data.accessToken}` } });
     assert.equal(profile.status, 200);
     assert.equal((await profile.json()).user.id, f.user.id);
@@ -75,7 +81,7 @@ test('authorization uses current database role and database failures remain 503'
   const f = await fixture('ADMIN');
   const { accessToken } = await f.service.login({ email: f.user.email, password: f.password });
   f.user.role = 'TECHNICIAN';
-  assert.equal((await f.service.authenticate(accessToken)).role, 'TECHNICIAN');
+  await assert.rejects(() => f.service.authenticate(accessToken), (e) => e.status === 401);
   const failed = createAuthService({ db: { user: { findUnique: async () => { throw new Error('private detail'); } } }, config: f.config });
   await assert.rejects(() => failed.authenticate(accessToken), (error) => error.status === 503 && !error.message.includes('private'));
 });

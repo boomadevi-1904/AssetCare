@@ -11,7 +11,13 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0
+  geolocator: ^14.2.0
+  image_picker: ^1.2.4
+  local_auth: ^3.0.4
   material_ui: ^1.1.0
+  mobile_scanner: ^7.5.1
+  path_provider: ^2.1.6
+  permission_handler: ^12.0.1
   provider: ^6.1.6
   qr_flutter: ^4.1.0
 

@@ -27,6 +27,19 @@ class FakeAuthApi extends AuthApi {
   }
 
   @override
+  Future<Map<String, dynamic>> technician(
+    String action,
+    Map<String, dynamic> body,
+  ) async => {
+    'accessToken': 'opaque-test-session',
+    'user': {
+      'id': profile.id,
+      'name': profile.name,
+      'email': profile.email,
+      'role': profile.roleLabel,
+    },
+  };
+  @override
   Future<AppUser> me() async {
     if (profileFailure != null) throw profileFailure!;
     return profile;

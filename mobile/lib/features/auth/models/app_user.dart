@@ -6,7 +6,11 @@ class AppUser {
     required this.name,
     required this.email,
     required this.role,
+    this.phoneNumber,
+    this.employeeId,
+    this.deviceId,
   });
+  final String? phoneNumber, employeeId, deviceId;
   final String id;
   final String name;
   final String email;
@@ -18,7 +22,6 @@ class AppUser {
     if ([
       'id',
       'name',
-      'email',
     ].any((key) => json[key] is! String || (json[key] as String).isEmpty)) {
       throw const FormatException('Invalid user response.');
     }
@@ -30,7 +33,10 @@ class AppUser {
     return AppUser(
       id: json['id'] as String,
       name: json['name'] as String,
-      email: json['email'] as String,
+      email: json['email'] as String? ?? '',
+      phoneNumber: json['phoneNumber'] as String?,
+      employeeId: json['employeeId'] as String?,
+      deviceId: json['deviceId'] as String?,
       role: role,
     );
   }

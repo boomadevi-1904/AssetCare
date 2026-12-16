@@ -12,6 +12,18 @@ enum UserRole {
   ADMIN
 }
 
+enum OnboardingStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  RESET_REQUIRED
+}
+
+enum ChallengePurpose {
+  ACTIVATION
+  PIN_RESET
+  NEW_DEVICE
+}
+
 enum AssetCondition {
   GOOD
   FAIR
@@ -27,17 +39,102 @@ enum InspectionStatus {
 model User {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String         @db.VarChar(120)
-  email         String         @unique @db.VarChar(254)
-  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  email         String?        @unique @db.VarChar(254)
+  phoneNumber   String?        @unique @map("phone_number") @db.VarChar(16)
+  employeeId    String?        @unique @map("employee_id") @db.VarChar(40)
+  passwordHash  String?        @map("password_hash") @db.VarChar(255)
   role          UserRole       @default(TECHNICIAN)
+  isActive      Boolean        @default(true) @map("is_active")
+  onboardingStatus OnboardingStatus @default(PENDING_ACTIVATION) @map("onboarding_status")
+  failedLoginAttempts Int      @default(0) @map("failed_login_attempts")
+  lockedUntil   DateTime?      @map("locked_until") @db.Timestamptz(3)
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   inspections   Inspection[]   @relation("TechnicianInspections")
   reviews       Inspection[]   @relation("ReviewerInspections")
   notifications Notification[]
   deviceTokens  DeviceToken[]
+  registeredDevices RegisteredDevice[]
+  activationChallenges ActivationChallenge[] @relation("ChallengeTarget")
+  issuedChallenges ActivationChallenge[] @relation("ChallengeCreator")
+  sessions Session[]
+  auditActions SecurityAudit[] @relation("AuditActor")
+  auditTargets SecurityAudit[] @relation("AuditTarget")
 
+  @@index([role, isActive, onboardingStatus])
   @@map("users")
+}
+
+model RegisteredDevice {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  deviceIdentifier String @map("device_identifier") @db.Uuid
+  deviceName String @map("device_name") @db.VarChar(120)
+  platform String @db.VarChar(32)
+  deviceCredentialHash String @map("device_credential_hash") @db.VarChar(64)
+  pinHash String @map("pin_hash") @db.VarChar(255)
+  failedPinAttempts Int @default(0) @map("failed_pin_attempts")
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+  isActive Boolean @default(true) @map("is_active")
+  registeredAt DateTime @default(now()) @map("registered_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sessions Session[]
+
+  @@index([userId, isActive])
+  @@map("registered_devices")
+}
+
+model ActivationChallenge {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  codeHash String @map("code_hash") @db.VarChar(64)
+  purpose ChallengePurpose
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+  grantHash String? @map("grant_hash") @db.VarChar(64)
+  grantExpiresAt DateTime? @map("grant_expires_at") @db.Timestamptz(3)
+  failedAttempts Int @default(0) @map("failed_attempts")
+  createdById String @map("created_by_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user User @relation("ChallengeTarget", fields: [userId], references: [id], onDelete: Restrict)
+  createdBy User @relation("ChallengeCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("activation_challenges")
+}
+
+model Session {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  deviceId String? @map("device_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  reauthenticatedAt DateTime? @map("reauthenticated_at") @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  device RegisteredDevice? @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt])
+  @@index([deviceId])
+  @@map("sessions")
+}
+
+model SecurityAudit {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  targetId String @map("target_id") @db.Uuid
+  action String @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  target User @relation("AuditTarget", fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@index([targetId, createdAt])
+  @@map("security_audits")
 }
 
 model Asset {

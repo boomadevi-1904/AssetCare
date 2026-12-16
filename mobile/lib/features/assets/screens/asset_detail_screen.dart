@@ -5,6 +5,8 @@ import '../../../core/network/api_gateway.dart';
 import '../models/asset.dart';
 import '../providers/assets_provider.dart';
 import '../widgets/asset_qr.dart';
+import '../../preparation/preparation_provider.dart';
+import '../../preparation/preparation_screen.dart';
 import 'asset_form_screen.dart';
 
 class AssetDetailScreen extends StatefulWidget {
@@ -174,6 +176,46 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                           : 'No description provided.',
                     ),
                     const SizedBox(height: 24),
+                    if (!admin && asset.isActive)
+                      FilledButton(
+                        onPressed: () async {
+                          final draft = context.read<PreparationProvider>();
+                          if (draft.hasDraft && draft.asset?.id != asset.id) {
+                            final replace = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text(
+                                  'Replace current preparation?',
+                                ),
+                                content: const Text(
+                                  'Your previous private draft will be discarded.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Replace'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (replace != true) return;
+                            await draft.discard();
+                          }
+                          if (!context.mounted) return;
+                          draft.select(asset);
+                          await Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const PreparationScreen(),
+                            ),
+                          );
+                        },
+                        child: const Text('Start Inspection Preparation'),
+                      ),
                     Center(child: AssetQr(assetCode: asset.assetCode)),
                     const SizedBox(height: 8),
                     SelectableText(

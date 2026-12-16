@@ -9,15 +9,21 @@ import 'core/network/api_gateway.dart';
 import 'core/network/auth_interceptor.dart';
 import 'core/services/health_api.dart';
 import 'core/theme/app_theme.dart';
+import 'features/preparation/preparation_provider.dart';
+import 'core/native/native_services.dart';
+import 'core/native/draft_storage.dart';
 import 'features/dashboard/dashboard_provider.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/dashboard/dashboard_shell.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/services/auth_api.dart';
 import 'features/auth/services/token_store.dart';
-import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/role_screen.dart';
+import 'features/auth/services/registration_store.dart';
 import 'features/assets/providers/assets_provider.dart';
 import 'features/assets/services/assets_api.dart';
+
+void _noAction() {}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,20 +47,33 @@ class AssetCareApp extends StatefulWidget {
   State<AssetCareApp> createState() => _AssetCareAppState();
 }
 
-class _AssetCareAppState extends State<AssetCareApp> {
+class _AssetCareAppState extends State<AssetCareApp>
+    with WidgetsBindingObserver {
   late final Dio _dio;
   late final AuthProvider _auth;
   late final AssetsApi _assets;
+  String? _protectedIdentity;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.diagnosticsOnly) return;
     _dio = createApiClient();
     final gateway = ApiGateway(_dio);
     _auth =
         widget.authProvider ??
-        AuthProvider(DioAuthApi(gateway), createTokenStore());
+        AuthProvider(
+          DioAuthApi(gateway),
+          createTokenStore(),
+          registrationStore: createRegistrationStore(),
+          clearUserData: (owner) async {
+            await DraftStorage().cleanupOwner(owner);
+            await CameraService(PermissionService(), ownerId: owner).complete();
+          },
+        );
+    _auth.addListener(_clearProtectedImages);
+    _clearProtectedImages();
     _assets = widget.assetsApi ?? DioAssetsApi(gateway);
     _dio.interceptors.add(AuthInterceptor(_auth, _dio.options.baseUrl));
     if (_auth.status == AuthStatus.restoring) unawaited(_auth.restoreSession());
@@ -62,11 +81,33 @@ class _AssetCareAppState extends State<AssetCareApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (!widget.diagnosticsOnly) {
+      _auth.removeListener(_clearProtectedImages);
       if (widget.authProvider == null) _auth.dispose();
       _dio.close(force: true);
     }
     super.dispose();
+  }
+
+  void _clearProtectedImages() {
+    final current = _auth.user == null
+        ? null
+        : '${_auth.user!.id}-${_auth.generation}';
+    if (_protectedIdentity != null && current != _protectedIdentity) {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
+    _protectedIdentity = current;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!widget.diagnosticsOnly &&
+        state == AppLifecycleState.paused &&
+        !NativeActivity.busy) {
+      _auth.lock();
+    }
   }
 
   Widget _diagnostics() => ChangeNotifierProvider(
@@ -121,9 +162,11 @@ class _AssetCareAppState extends State<AssetCareApp> {
             ),
           ),
         );
+      case AuthStatus.locked:
+        return const TechnicianLogin(onBack: _noAction);
       case AuthStatus.signedOut:
       case AuthStatus.signingIn:
-        return const LoginScreen();
+        return const RoleScreen();
       case AuthStatus.authenticated:
         return Builder(
           builder: (context) => DashboardShell(
@@ -172,7 +215,17 @@ class _AssetCareAppState extends State<AssetCareApp> {
               child: app,
             );
           }
-          return app;
+          if (auth.user != null && !auth.user!.isAdmin) {
+            app = ChangeNotifierProvider(
+              key: ValueKey('preparation-$identity'),
+              create: (_) => PreparationProvider(auth.user!.id),
+              child: app,
+            );
+          }
+          return Provider<ApiGateway>.value(
+            value: ApiGateway(_dio),
+            child: app,
+          );
         },
       ),
     );

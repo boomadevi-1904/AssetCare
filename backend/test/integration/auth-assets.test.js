@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createApp } from '../../src/app.js';
 import { getPrisma, disconnectDatabase } from '../../src/config/database.js';
 import { createAuthService } from '../../src/services/auth.service.js';
+import { issueSession } from '../../src/services/session.service.js';
 import { createAssetService } from '../../src/services/asset.service.js';
 
 test('live isolated auth/asset APIs enforce permissions, filtering, pagination and soft deletion', async (t) => {
@@ -18,7 +19,7 @@ test('live isolated auth/asset APIs enforce permissions, filtering, pagination a
       const emails = {};
       for (const role of ['ADMIN', 'TECHNICIAN']) {
         emails[role] = `${randomUUID()}@example.invalid`;
-        await tx.user.create({ data: { email: emails[role], name: 'Isolated API test', role, passwordHash } });
+        await tx.user.create({ data: { email: emails[role], name: 'Isolated API test', role, passwordHash, onboardingStatus: 'ACTIVE' } });
       }
       const app = createApp(undefined, {
         authService: createAuthService({ db: tx, config: { secret, rounds: 4, ttl: 3600, issuer: 'test', audience: 'test' } }),
@@ -33,9 +34,16 @@ test('live isolated auth/asset APIs enforce permissions, filtering, pagination a
       }
       try {
         const tokens = {};
-        await t.test('both roles login and receive safe profiles', async () => {
+        await t.test('admin login and device-scoped technician session receive safe profiles', async () => {
           for (const role of ['ADMIN', 'TECHNICIAN']) {
-            const login = await call('/api/auth/login', { method: 'POST', body: { email: emails[role], password } });
+            let login;
+            if (role === 'ADMIN') login = await call('/api/auth/login', { method: 'POST', body: { email: emails[role], password } });
+            else {
+              const user = await tx.user.findUnique({ where: { email: emails[role] } });
+              const device = await tx.registeredDevice.create({ data: { userId: user.id, deviceIdentifier: randomUUID(), deviceName: 'Isolated test', platform: 'android', deviceCredentialHash: randomBytes(32).toString('hex'), pinHash: passwordHash } });
+              login = { status: 200, data: await issueSession(tx, { secret, ttl: 3600, issuer: 'test', audience: 'test' }, user, device.id) };
+              assert.equal((await call('/api/auth/login', { method: 'POST', body: { email: emails[role], password } })).status, 401);
+            }
             assert.equal(login.status, 200); tokens[role] = login.data.accessToken;
             assert.equal(login.data.user.role, role); assert.equal('passwordHash' in login.data.user, false);
             const profile = await call('/api/auth/me', { token: tokens[role] });

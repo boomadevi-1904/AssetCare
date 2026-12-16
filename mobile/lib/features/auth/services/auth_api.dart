@@ -4,6 +4,13 @@ import '../models/app_user.dart';
 abstract class AuthApi {
   Future<AuthResult> login(String email, String password);
   Future<AppUser> me();
+  Future<void> logout() async {}
+  Future<Map<String, dynamic>> technician(
+    String action,
+    Map<String, dynamic> body,
+  ) => throw const ApiFailure('Technician service unavailable.');
+  Future<void> deregister() =>
+      throw const ApiFailure('Device service unavailable.');
 }
 
 class DioAuthApi extends AuthApi {
@@ -27,6 +34,25 @@ class DioAuthApi extends AuthApi {
     } on FormatException {
       throw const ApiFailure('Unexpected login response. Please retry.');
     }
+  }
+
+  @override
+  Future<void> logout() async {
+    await client.request('/api/auth/logout', method: 'POST');
+  }
+
+  @override
+  Future<Map<String, dynamic>> technician(
+    String action,
+    Map<String, dynamic> body,
+  ) => client.request(
+    '/api/auth/technician/$action',
+    method: 'POST',
+    body: body,
+  );
+  @override
+  Future<void> deregister() async {
+    await client.request('/api/auth/technician/deregister', method: 'POST');
   }
 
   @override

@@ -1,56 +1,52 @@
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readAuthConfig } from '../config/auth.js';
 import { getPrisma } from '../config/database.js';
-import { ApiError, databaseUnavailable } from '../utils/api-error.js';
-import { uuidPattern } from '../utils/validation.js';
-
-export const safeUserSelect = { id: true, name: true, email: true, role: true };
-const safeUser = ({ id, name, email, role }) => ({ id, name, email, role });
-
+import { ApiError } from '../utils/api-error.js';
+import { lockUser, safeOperation } from './technician.service.js';
+import { issueSession, safeUserSelect, verifyAccess } from './session.service.js';
+export { safeUserSelect } from './session.service.js';
 export function createAuthService({ db, config }) {
   let dummyHash;
-  const invalidSession = () => new ApiError(401, 'Invalid or expired session.');
-  const findUser = async (args) => {
-    try { return await db.user.findUnique(args); } catch { throw databaseUnavailable(); }
-  };
   return {
-    async login({ email, password }) {
-      const user = await findUser({ where: { email }, select: { ...safeUserSelect, passwordHash: true } });
+    login: ({ email, password }) => safeOperation(async () => {
+      const user = await db.user.findUnique({ where: { email } });
       const fallback = await (dummyHash ??= bcrypt.hash(randomBytes(32).toString('hex'), config.rounds));
       const valid = await bcrypt.compare(password, user?.passwordHash ?? fallback);
-      if (!user || !valid || !['ADMIN', 'TECHNICIAN'].includes(user.role)) throw new ApiError(401, 'Invalid email or password.');
-      const accessToken = jwt.sign({ role: user.role, type: 'access' }, config.secret, {
-        algorithm: 'HS256', issuer: config.issuer, audience: config.audience,
-        expiresIn: config.ttl, subject: user.id, jwtid: randomUUID(),
+      if (!user || !valid || user.role !== 'ADMIN' || !user.isActive) throw new ApiError(401, 'Invalid email or password.');
+      return (db.$transaction ? (fn) => db.$transaction(fn) : (fn) => fn(db))(async (tx) => {
+        await lockUser(tx, user.id);
+        const current = await tx.user.findUnique({ where: { id: user.id }, select: { ...safeUserSelect, passwordHash: true } });
+        if (!current?.isActive || current.role !== 'ADMIN' || current.passwordHash !== user.passwordHash) throw new ApiError(401, 'Invalid email or password.');
+        return issueSession(tx, config, current);
       });
-      return { accessToken, user: safeUser(user) };
-    },
-    async authenticate(token) {
-      let claims;
-      try {
-        const verified = jwt.verify(token, config.secret, {
-          algorithms: ['HS256'], issuer: config.issuer, audience: config.audience,
-          maxAge: config.ttl, complete: true,
-        });
-        claims = verified.payload;
-        if (verified.header.typ !== 'JWT' || typeof claims !== 'object' || claims.type !== 'access'
-            || !uuidPattern.test(claims.sub) || !uuidPattern.test(claims.jti)
-            || !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp)
-            || claims.iat > Math.floor(Date.now() / 1000) + 5 || claims.exp <= claims.iat
-            || claims.exp - claims.iat > config.ttl || !['ADMIN', 'TECHNICIAN'].includes(claims.role)) throw invalidSession();
-      } catch { throw invalidSession(); }
-      const user = await findUser({ where: { id: claims.sub }, select: safeUserSelect });
-      if (!user || !['ADMIN', 'TECHNICIAN'].includes(user.role)) throw invalidSession();
-      // Current database role, not a stale role claim, authorizes every request.
-      return safeUser(user);
-    },
+    }),
+    authenticate: (token) => safeOperation(async () => {
+      const c = verifyAccess(token, config);
+      const session = await db.session.findUnique({ where: { id: c.sid }, include: { user: { select: safeUserSelect }, device: true } });
+      if (!session || session.userId !== c.sub || session.user.role !== c.role) throw new ApiError(401, 'Invalid or expired session.');
+      // Only a valid signed JWT bound to its DB session may learn revocation state.
+      if (!session.user.isActive) throw new ApiError(401, 'Account disabled. Contact ADMIN.', 'ACCOUNT_DISABLED');
+      if (c.role === 'TECHNICIAN') {
+        if (!session.device || session.deviceId !== c.did || session.device.userId !== c.sub) throw new ApiError(401, 'Invalid or expired session.');
+        if (!session.device.isActive || session.device.revokedAt) throw new ApiError(401, 'Device access revoked. Ask ADMIN for a new activation code.', 'DEVICE_REVOKED');
+        if (session.user.onboardingStatus !== 'ACTIVE') throw new ApiError(401, 'New activation is required. Contact ADMIN.', 'REACTIVATION_REQUIRED');
+      }
+      if (session.revokedAt || session.expiresAt <= new Date()) throw new ApiError(401, 'Invalid or expired session.');
+      return { ...session.user, sessionId: session.id, deviceId: session.deviceId };
+    }),
+    logout: (user) => safeOperation(() => db.session.updateMany({ where: { id: user.sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })),
+    reauthenticate: (user, password) => safeOperation(async () => {
+      const current = await db.user.findUnique({ where: { id: user.id } });
+      if (current?.role !== 'ADMIN' || !current.isActive || !await bcrypt.compare(password, current.passwordHash)) throw new ApiError(401, 'Reauthentication failed.');
+      await db.session.updateMany({ where: { id: user.sessionId, userId: user.id, revokedAt: null }, data: { reauthenticatedAt: new Date() } });
+      return { reauthenticated: true };
+    }),
+    requireRecent: (user) => safeOperation(async () => {
+      const session = await db.session.findUnique({ where: { id: user.sessionId } });
+      if (!session || session.revokedAt || !session.reauthenticatedAt || Date.now() - session.reauthenticatedAt.getTime() > 300000) throw new ApiError(403, 'Confirm your administrator password before this action.');
+    }),
   };
 }
-
 let service;
-export function getAuthService() {
-  service ??= createAuthService({ db: getPrisma(), config: readAuthConfig() });
-  return service;
-}
+export function getAuthService() { return service ??= createAuthService({ db: getPrisma(), config: readAuthConfig() }); }

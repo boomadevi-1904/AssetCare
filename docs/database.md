@@ -139,3 +139,48 @@ role for authorization. Asset APIs enforce code immutability and soft deletion.
 The manual development-user CLI hashes generated/private-input passwords and
 preserves existing accounts on repeated execution. QR generation stores no new
 columns; the payload derives from the existing unique immutable assetCode.
+
+## Day 3 current schema (supersedes Day 2 account notes)
+
+The additive migration preserves all six original tables/relationships and adds
+RegisteredDevice, ActivationChallenge, Session and SecurityAudit. DeviceToken is
+reserved for future FCM; it is not an authentication credential.
+
+```mermaid
+erDiagram
+  USER ||--o{ REGISTERED_DEVICE : owns
+  USER ||--o{ ACTIVATION_CHALLENGE : receives
+  USER ||--o{ ACTIVATION_CHALLENGE : issues
+  USER ||--o{ SESSION : authenticates
+  REGISTERED_DEVICE o|--o{ SESSION : binds
+  USER ||--o{ SECURITY_AUDIT : acts
+  USER ||--o{ SECURITY_AUDIT : targets
+  USER ||--o{ INSPECTION : performs
+  ASSET ||--o{ INSPECTION : identifies
+  INSPECTION ||--o{ ATTACHMENT : contains
+  USER ||--o{ NOTIFICATION : receives
+  USER ||--o{ DEVICE_TOKEN : future_push
+```
+
+User email/passwordHash become nullable for technicians. ADMIN email/hash remain
+required by a SQL CHECK. Unique nullable phone/employee columns allow legacy
+technicians without invented identities. Role/active/onboarding are indexed.
+Account active status controls administrative access; onboarding controls setup
+progress independently. Deactivated technicians use RESET_REQUIRED, and
+reactivation never un-revokes a device or session.
+
+RegisteredDevice holds installation UUID, platform/name, keyed device digest,
+peppered bcrypt PIN hash, persisted attempt/lockout state, active/revocation and
+registration/use times. A partial unique index permits only one active device per
+user. A CHECK couples active state to revokedAt. Challenges store only keyed
+code/grant digests, purpose, expiry, verification/consumption/revocation and
+attempt state. Sessions link users and optional devices and record expiry,
+revocation and recent admin reauthentication. Audits store actor, target, action
+and timestamp, never request bodies or credentials. All new foreign keys RESTRICT
+physical deletion to preserve security history. No application delete-user API
+exists. Only isolated verifier cleanup physically removes its own test records.
+
+User-row FOR UPDATE locking serializes activation and account/device changes;
+activation, replacement and session issuance are transactional. Failed PIN/code
+counters commit before an error is raised, preventing accidental rollback of
+security state. Original sample assets and inspection relationships are unchanged.

@@ -7,6 +7,11 @@ import '../assets/screens/asset_form_screen.dart';
 import '../assets/screens/assets_screen.dart';
 import '../auth/providers/auth_provider.dart';
 import '../profile/profile_screen.dart';
+import '../technicians/technicians_screen.dart';
+import '../technicians/technician_overview.dart';
+import '../scanner/scanner_screen.dart';
+import '../preparation/preparation_provider.dart';
+import '../preparation/preparation_screen.dart';
 
 class DashboardShell extends StatefulWidget {
   const DashboardShell({super.key, required this.openDiagnostics});
@@ -98,7 +103,21 @@ class _DashboardShellState extends State<DashboardShell> {
             icon: const Icon(Icons.add),
             label: const Text('Add Asset'),
           ),
+          TechnicianOverview(manage: () => setState(() => _index = 2)),
         ] else ...[
+          Text('Employee ID: ${user.employeeId ?? 'Not provided'}'),
+          FilledButton(
+            onPressed: () => setState(() => _index = 2),
+            child: const Text('Scan Asset'),
+          ),
+          if (context.watch<PreparationProvider>().hasDraft)
+            OutlinedButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => const PreparationScreen()),
+              ),
+              child: const Text('Inspection Preparation'),
+            ),
           FilledButton.icon(
             onPressed: () => setState(() => _index = 1),
             icon: const Icon(Icons.inventory_2_outlined),
@@ -109,7 +128,7 @@ class _DashboardShellState extends State<DashboardShell> {
             child: Padding(
               padding: EdgeInsets.all(20),
               child: Text(
-                'Coming next: scan asset QR codes and record inspections. Inspection submission is not yet implemented.',
+                'Scan an asset and prepare a private photo and location. Inspection submission is not yet implemented.',
               ),
             ),
           ),
@@ -117,12 +136,22 @@ class _DashboardShellState extends State<DashboardShell> {
       ],
     );
     return Scaffold(
-      appBar: AppBar(title: Text(['AssetCare', 'Assets', 'Profile'][_index])),
+      appBar: AppBar(
+        title: Text(
+          (user.isAdmin
+              ? ['AssetCare', 'Assets', 'Technicians', 'Profile']
+              : ['AssetCare', 'Assets', 'Scan', 'Profile'])[_index],
+        ),
+      ),
       body: IndexedStack(
         index: _index,
         children: [
           home,
           const AssetsScreen(),
+          if (user.isAdmin)
+            _index == 2 ? const TechniciansScreen() : const SizedBox.shrink(),
+          if (!user.isAdmin)
+            _index == 2 ? const ScannerScreen() : const SizedBox.shrink(),
           ProfileScreen(openDiagnostics: widget.openDiagnostics),
         ],
       ),
@@ -136,7 +165,7 @@ class _DashboardShellState extends State<DashboardShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
@@ -146,7 +175,17 @@ class _DashboardShellState extends State<DashboardShell> {
             icon: Icon(Icons.inventory_2_outlined),
             label: 'Assets',
           ),
-          NavigationDestination(
+          if (user.isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.engineering_outlined),
+              label: 'Technicians',
+            ),
+          if (!user.isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.qr_code_scanner),
+              label: 'Scan',
+            ),
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             label: 'Profile',
           ),

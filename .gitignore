@@ -73,3 +73,7 @@ __pycache__/
 .cache/
 .tmp/
 tmp/
+
+# Private native inspection preparation artifacts.
+/mobile/preparation/
+/captured-photos/

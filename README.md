@@ -4,11 +4,10 @@ AssetCare is a QR-based asset inspection and maintenance application. Technician
 will inspect assets and submit photos and GPS information; administrators will
 manage assets and approve or reject reports.
 
-Day 2 adds email/password login, signed access tokens, backend role permissions,
+Day 3 adds ADMIN-managed technicians, device-scoped PIN authentication, revocable sessions, optional local biometric unlock and inspection preparation. Day 2 added email/password login, signed access tokens, backend role permissions,
 asset management with soft deletion, and dynamic asset QR display. The Flutter app
 now has role-based Home/Assets/Profile tabs and retains Day 1 diagnostics under
-Profile. Inspection/upload APIs, QR scanning, camera/GPS, offline sync, and FCM
-remain future work. Day 1 baseline commit: a0f4245.
+Profile. Inspection submission/upload, offline sync and FCM remain future work. Read the [Day 3 report](docs/day3-report.md) for verification and unfinished details. Day 1 baseline commit: a0f4245.
 
 ## Start locally
 
@@ -26,15 +25,16 @@ npm run db:generate
 npm run db:migrate
 npm run db:seed
 npm run storage:init
-npm run dev:users
+# Fresh database only; skip when an ADMIN exists:
+npm run admin:bootstrap
 npm run dev
 ```
 
-The generators preserve existing credentials and API settings. Open ignored
-backend/.env privately to obtain/configure the two development login accounts;
-passwords are never printed. Repeating provisioning does not reset them. Its actual `.env`
-files are ignored; `.env.example` files contain placeholders. Never publish
-expanded Compose configuration or credentials.
+The generators preserve infrastructure secrets. Accounts are stored in PostgreSQL;
+no ADMIN or TECHNICIAN credentials are required in `.env`. Existing ADMIN login
+is preserved. ADMIN creates technicians in the Flutter app; technicians activate
+with an admin-issued code, choose a PIN and register one Android device.
+See [Day 3 authentication](docs/authentication.md) and [native features](docs/native-features.md).
 
 In a second terminal, from the repository root:
 
@@ -113,7 +113,7 @@ docker-compose.yml
 Read [setup](docs/setup.md), [architecture](docs/architecture.md),
 [database design](docs/database.md), [API contract](docs/api.md), and the
 [Day 1 verification report](docs/day1-report.md). Follow [AGENTS.md](AGENTS.md) for
-project development rules. Day 1 is committed; Day 2 changes remain uncommitted and will not be pushed without approval.
+project development rules. Day 1 is committed; Day 3 changes remain uncommitted and will not be pushed without approval.
 
 
 ## Day 2 authentication and assets
@@ -137,5 +137,5 @@ flutter run -d chrome --web-port=5173 --dart-define=API_BASE_URL=http://127.0.0.
 
 Chrome sessions are memory-only and end on reload. Android uses secure token
 storage and validates restored sessions through /api/auth/me. To verify backend
-login and asset permissions safely: `cd backend` then `npm run verify:day2` while
-the API runs. No passwords or JWTs are printed.
+login and asset permissions safely: `cd backend` then `npm run verify:day3` while
+the API runs. The verifier prompts privately; no passwords or JWTs are printed.

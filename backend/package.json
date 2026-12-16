@@ -23,8 +23,10 @@
     "db:verify": "node scripts/verify-database.js",
     "test:integration": "node --test test/integration/*.test.js",
     "check": "node scripts/check-syntax.js",
-    "dev:users": "node scripts/provision-users.js",
-    "verify:day2": "node scripts/verify-day2.js"
+    "admin:bootstrap": "node scripts/admin.js bootstrap",
+    "admin:recover": "node scripts/admin.js recover",
+    "verify:day3": "node scripts/verify-day3.js",
+    "test:concurrency": "node --test test/concurrency/*.test.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

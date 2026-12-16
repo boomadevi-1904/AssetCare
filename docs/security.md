@@ -137,3 +137,45 @@ checks passed, but the Prisma/pg path should be reviewed before a future pg 9 up
 No commit, push, destructive database command, volume deletion, or system prune
 was executed. The final repository review must still be approved by the user
 before creating the initial Git commit.
+
+## Day 3 current review
+
+Day 3 supersedes environment-based account provisioning and stateless logout.
+ADMIN uses the preserved database hash; technicians cannot use legacy passwords.
+Interactive bootstrap/recovery are local operator commands, never public routes.
+A separate backend-only AUTH_PEPPER protects code/device/PIN digests. Six-digit
+PINs remain low entropy and depend on device credentials, online limits and
+persisted lockouts. User row locking and the unique active-device index defend
+activation replacement; replayed grants/codes are rejected.
+
+Every protected request checks current user/role, account active status, session
+revocation/expiry and technician device state. Sensitive ADMIN actions require
+recent password confirmation and write credential-free audit records. No request
+logging middleware captures authentication bodies. Keep crash reports/debuggers
+from recording sensitive request/response objects. TLS remains mandatory beyond
+debug localhost; no certificate verification bypass exists.
+
+local_auth is a local gate only. Existing sessions must validate online; expiry
+and explicit logout require PIN. No templates/images are collected. Camera files
+are private and per-user/scope; GPS is explicit and foreground only. Native
+hardware, process-death recovery and the full requested security test matrix
+still require verification before calling this production-ready.
+
+npm audit remains 4 findings (3 high, 1 moderate) in the MinIO SDK dependency path:
+decode-uri-component/query-string/minio and stream-json. Preserve the scoped
+Effect override; do not force/downgrade packages through npm audit fix --force.
+Archived MinIO remains loopback learning storage with test data only. The live
+private-bucket verifier cleans only unique temporary objects.
+
+
+### Day 3 acceptance verification continuation
+
+Added real concurrent transactions for challenge/grant consumption, replacement
+and PIN counters, plus revocation-protocol, cross-owner filesystem and mocked UI/
+biometric tests. Owner-bound cleanup skips live leases, other UUID owners, links
+and unknown files; preview reads are lease-checked as well as writes/removals.
+Final npm audit remains four findings (three high, one moderate), unchanged in
+the archived MinIO SDK dependency path. No forced fix or dependency upgrade was
+applied. Runtime environment inputs contain infrastructure/security configuration
+only; account provisioning is still database/bootstrap/ADMIN managed. Actual
+hardware validation remains a separate acceptance requirement.

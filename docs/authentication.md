@@ -1,130 +1,150 @@
-# Authentication and session design
+# Day 3 authentication
 
-Authentication establishes who a user is. Authorization decides what that user
-may do. Hiding an Edit button is useful UI, but the backend independently enforces
-every permission.
+ADMIN signs in with email/password. TECHNICIAN uses ADMIN-managed activation,
+a device-scoped PIN and a random device secret. There is no public registration,
+refresh token, phone-only login or device-ID-only login.
 
-## Request and session flow
+## Existing database compatibility
 
-```mermaid
-sequenceDiagram
-  participant UI as Flutter login
-  participant State as AuthProvider
-  participant API as Express
-  participant DB as PostgreSQL
-  participant Store as TokenStore
-  UI->>State: Email and password (transient)
-  State->>API: POST /api/auth/login
-  API->>DB: Find normalized email
-  API->>API: bcrypt compare; sign access JWT
-  API-->>State: accessToken + safe user
-  State->>Store: Store token only
-  State-->>UI: Role-based dashboard
-  UI->>API: Bearer token on asset requests
-  API->>API: Verify signature, algorithm and claims
-  API->>DB: Load current user/role
-  API-->>UI: Authorized data or 401/403
-```
+Migration `20261216000100_technician_onboarding` preserves every user, password
+hash and historical relationship. ADMIN becomes ACTIVE; existing technicians
+remain PENDING_ACTIVATION with null phone/employee ID. ADMIN must supply a real
+phone before issuing a code. Legacy technician password login is rejected.
+Existing stateless JWTs lack a session ID and require reauthentication.
 
-Email is trimmed and lowercased; common ASCII email addresses are validated.
-Passwords are not trimmed. They must be nonempty for login and fit within
-**72 UTF-8 bytes**, not 72 characters. Development provisioning requires at least
-12 characters. bcrypt uses random salts and work factor 12 by default; configured
-production/runtime bounds are 10–14. Isolated tests use a lower cost only for
-temporary test accounts. Neither database rows nor API responses store plaintext
-passwords. The private development env file is an explicit local credential source.
+Existing administrator access was checked against its stored bcrypt hash and
+through the new live API before obsolete local DEV_ADMIN/DEV_TECHNICIAN entries
+were removed. Startup and login now require no account values in environment files.
+JWT_SECRET and the independent AUTH_PEPPER remain backend-only configuration.
+Keep the pepper backed up privately: changing it invalidates device/PIN digests
+and outstanding activation challenges; technicians then require new activation.
 
-Unknown email and incorrect password return the same 401 message. A cached dummy
-hash ensures unknown users also perform a bcrypt comparison. Login is limited to
-10 attempts per IP per 15 minutes, counting successes and failures. The in-memory
-limiter is for this single-process MVP; restarts clear counters. A production
-multi-process deployment needs a reviewed shared limiter and trusted-proxy policy.
+## Activation and replacement
 
-## JWT rules
+ADMIN creates a technician with name, explicit international phone, optional
+employee ID and optional email. Phone normalization strips presentation separators
+and requires E.164 syntax; it does not establish number ownership or SMS delivery.
+Phone and optional employee/email identities are unique.
 
-JWT_SECRET is generated from 32 random bytes and stored as hex in the ignored
-backend env file. Tokens use HS256 only, an explicit issuer/audience, UUID subject
-and token ID, role, access-token type, issued-at, and expiry. Expiry defaults to
-3600 seconds and is configurable from 60 to 86400 seconds. Verification requires
-these claims and checks lifetime, signature, algorithm, issuer, audience, and time.
-No refresh tokens, registration, or client-selected roles exist.
+ADMIN reauthenticates through `/api/auth/reauthenticate`. Sensitive actions require
+that session's password confirmation within five minutes. This includes profile
+edits, activation, reset, unlock, status changes and device revocation.
 
-The middleware loads the subject from PostgreSQL on every authenticated request.
-The current database role authorizes operations; a stale ADMIN claim cannot grant
-permissions after a role change. Missing/deleted users and invalid/expired tokens
-return 401. Database outages return 503 rather than pretending credentials are
-invalid. Safe user DTOs contain only id/name/email/role; passwordHash is excluded.
+Issuance generates a random six-digit code for five minutes (configurable),
+revokes earlier challenges and displays the code only in that response/dialog.
+ADMIN communicates it privately. **This is an admin-issued code, not an SMS OTP.**
+The response identifies `ADMIN_HANDOFF`; there is no simulated delivery. A future
+SMS transport can replace that handoff without changing the challenge lifecycle.
 
-JWTs are signed bearer credentials, not encrypted data. Do not put secrets in their
-payload or log them. The app uses HTTPS outside the documented localhost debug
-environment. Authentication responses use Cache-Control: no-store.
+The database stores HMAC-SHA256 verification digests keyed by AUTH_PEPPER, bound
+to challenge ID and purpose. A challenge allows five incorrect attempts. Correct
+verification marks it verified and returns a random, single-use onboarding grant,
+valid for at most three minutes and never beyond the challenge expiry. The grant
+cannot authenticate protected APIs. Retry after losing the grant requires a newly
+issued code.
 
-## Flutter ownership and storage
+PIN setup checks the grant, locks the user row, revokes previous devices/sessions,
+creates one device, consumes the challenge and creates a session in one transaction.
+The installation UUID is random, not a hardware identifier. The server returns a
+32-byte random device credential once and retains only its keyed digest. The
+partial unique index enforces at most one active device per account.
 
-AuthProvider owns session restoration, sign-in/out state, safe user information,
-and the in-memory access token. It never persists passwords. Android uses
-flutter_secure_storage's standard non-biometric storage; application backup is
-disabled. The plugin's web LocalStorage implementation is deliberately not used:
-Chrome uses MemoryTokenStore and requires a new login after full reload/tab close.
-This avoids persistent browser token storage but does not eliminate XSS risks.
+## PIN login and lockouts
 
-On native startup, a saved token must pass GET /api/auth/me before a dashboard is
-shown. A network/503 failure keeps the saved token and offers Retry or Sign out.
-Only a confirmed 401 invalidates the session. If secure storage cannot be cleared,
-protected state is removed and the app blocks further sign-in until deletion is
-retried successfully; it never silently reports a successful secure deletion.
+PINs are strings of six digits; leading zeros survive. Repeats, sequences and
+listed common guesses are rejected. PIN confirmation must match. The server
+bcrypt-hashes a keyed PIN digest, cost 12 (minimum runtime cost 10). PINs never
+enter local persistent storage. Six digits have low entropy: hashing alone is
+insufficient. Login also requires phone, device registration UUID, random device
+credential, current active account, ACTIVE onboarding and active device.
 
-Dio's interceptor attaches the token only to the configured backend origin/path,
-skips login, removes authorization from external requests, and disables automatic
-redirect following. It handles authenticated 401s centrally. Session generation
-numbers prevent an old request's 401 from signing out a new session. Network/503
-and forbidden 403 responses do not incorrectly erase a valid token. A local expiry
-timer is a UX hint; backend verification remains authoritative.
+The server verifies the device secret before incrementing PIN counters. Someone
+who knows only the phone cannot lock that account through the PIN endpoint.
+Valid-device PIN failures persist in PostgreSQL across app restarts, lock after
+five failures for 15 minutes, and reset after success or ADMIN unlock. HTTP IP
+throttling also protects login and verification (10 requests/15 minutes); sensitive
+management actions have a separate limit. Deployment behind a proxy needs an
+explicit trusted-proxy policy; no broad trust-proxy setting is enabled.
 
-Logout clears the stored token and user, disposes the session's AssetsProvider,
-and replaces the Navigator. Search state, asset caches and protected detail/form
-routes cannot be reached with Back, including rapid logout/relogin of the same
-user. Storage writes/deletes are serialized to prevent a delayed login from
-recreating a logged-out session.
+## Sessions, logout and reset
 
-Local logout **does not revoke an already-issued stateless JWT**. A copied token
-remains valid until expiry unless its user is removed or the signing secret is
-changed. Password reset, token revocation, MFA and refresh tokens are not Day 2
-features.
+Access JWTs restrict HS256, issuer, audience, type, sub, jti, sid and lifetime;
+technician JWTs include did. Every protected request checks the current user,
+role, active account, session expiry/revocation and technician device state.
+Role changes invalidate mismatched claims. Database session records provide
+immediate revocation rather than waiting for JWT expiry.
 
-## Safe development account provisioning
+| Action | Server | Android |
+| --- | --- | --- |
+| Lock | Session remains valid | Remove protected scope; PIN or enabled biometrics required |
+| Logout | Revoke current session | Clear JWT and protected state; preserve registration |
+| Deregister | Revoke devices/sessions/challenges; RESET_REQUIRED | Clear registration and session after confirmed revocation |
+| Reset PIN | Immediately revoke existing access; issue PIN_RESET challenge | Activate and register again with a new PIN |
+| Replacement | Atomically revoke previous registration at successful setup | New secret and biometric enrollment |
+| Phone change/deactivate | Revoke devices/sessions/challenges | Next protected request rejected |
+| Reactivate | Account enabled only | Previously revoked credentials stay revoked |
 
-From the repository root:
+If logout cannot contact the server, the app explicitly reports local logout
+without confirmed server revocation. Deregistration fails visibly and preserves
+local registration for a retry if server revocation cannot be confirmed.
 
-```sh
-python3 scripts/setup-auth-env.py
-cd backend
-npm run dev:users
-```
+## Biometrics and lifecycle
 
-The generator adds strong random local passwords and JWT settings to backend/.env,
-preserves existing values, and keeps mode 600. Open that ignored file privately
-in your editor to obtain DEV_ADMIN_EMAIL/DEV_ADMIN_PASSWORD and the corresponding
-DEV_TECHNICIAN values. No password/token is printed or embedded in Flutter/docs.
-Templates contain placeholders; do not copy them as working credentials.
+`local_auth` provides an application-level OS biometric gate. It cannot prove a
+biometric to the backend. Enrollment is optional from technician Profile after
+successful authentication. A successful OS prompt can unlock only an existing
+JWT after `/api/auth/me` succeeds. No JWT is minted, no PIN is stored and no
+biometric templates are collected. Logout/expiry requires PIN again.
 
-Provisioning requires NODE_ENV=development and DEV_USER_PROVISIONING=true. The
-server never runs it automatically, and production mode refuses it. Only the two
-configured missing email accounts are created with their fixed ADMIN/TECHNICIAN
-roles. Existing profiles/passwords are untouched; conflicting existing roles
-cause a refusal. Sample assets and unrelated users are preserved. Changing an env
-password afterward does not reset an existing database password—keep the original
-local values or plan an explicit future password-reset operation.
+Technician app pause and registered-technician session restoration lock protected screens. Native camera, permission and
+biometric operations use a shared activity guard to avoid unintended auth loops.
+Scanner pause stops its controller; returning requires an active scanner screen.
+Chrome ADMIN sessions remain memory-only. Technician activation/camera capture
+are Android-only; browser native security is not represented as equivalent.
 
-Authentication APIs accept no role field and there is no public registration
-endpoint. Never commit env files or paste local credentials/JWTs into chat, shell
-history, screenshots, issues or reports. Use npm run verify:day2 for credential-safe
-live checks rather than putting passwords in curl arguments.
+Hardware-specific biometric enrollment changes, prompt cancellation/lockout,
+app-switch timing, process death and secure storage must still be tested on the
+physical phone. Advanced biometric cryptographic challenge-response is deferred.
 
-## Library references
+## Local operator commands
 
-The implementation follows the libraries' documented limits and verification
-options: [bcrypt password-byte limits](https://github.com/kelektiv/node.bcrypt.js#security-issues-and-concerns),
-[jsonwebtoken verification options](https://github.com/auth0/node-jsonwebtoken#jwtverifytoken-secretorpublickey-options-callback),
-and [flutter_secure_storage platform guidance](https://pub.dev/packages/flutter_secure_storage).
-The browser deliberately uses the separate in-memory abstraction described above.
+Fresh database only: `cd backend && npm run admin:bootstrap`. Enter name/email,
+then a hidden password and confirmation: at least 12 characters, upper/lowercase,
+a digit and symbol, within bcrypt's 72 UTF-8 byte limit. Bootstrap refuses if
+any ADMIN exists and serializes initialization with a database advisory lock.
+It never writes a password to an env file or prints it.
+
+Controlled recovery: stop the API, protect local database/operator access, run
+`npm run admin:recover`, provide the existing ADMIN email, type RECOVER, and enter
+a new hidden password twice. It changes only that active ADMIN's hash, revokes
+its sessions and writes a security audit event. This is a privileged local
+operator tool, not a public API; protect database access accordingly.
+
+
+## Acceptance hardening
+
+Terminal device/account states have explicit allowlisted 401 codes, distinct from
+ordinary session expiry, bad PIN and network failures. Confirmed terminal state
+removes JWT/device registration/biometric preference and the protected provider/
+Navigator scope, clears decoded image caches, retires the pending-camera owner
+marker and cleans only known owned orphan photos. Sensitive secure-store writes
+and removals share a queue; stale PIN setup or biometric results cannot recreate
+a removed credential or affect a newer session. Failed cleanup blocks sign-in
+until retry succeeds. Very old registrations without a saved user UUID never
+justify guessing ownership; their old private scopes are reconciled after the
+owner is established by server-validated profile or fresh activation.
+
+A technician JWT with absent or mismatched local registration now forces
+reactivation rather than bypassing the lock screen. Restored registered technician
+sessions always lock before displaying protected content. Biometrics still cannot
+mint a JWT, revive logout, or override backend expiry/revocation. Manual local
+removal on the PIN screen is explicitly separate from confirmed server-side
+deregistration. It requires a confirmation and explains the need for ADMIN remote
+revocation and a fresh code. No public registration or authentication bypass was
+added.
+
+A locked technician may enter an ADMIN activation/reset code without first
+obtaining another normal session. Only successful grant verification permits
+set-pin; the backend still consumes that grant once and atomically replaces the
+old device/session. The replacement local registration starts without biometric
+enrollment, so the prior device preference cannot carry over.

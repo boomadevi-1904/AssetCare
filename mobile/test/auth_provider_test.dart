@@ -20,7 +20,7 @@ class FailingClearStore extends MemoryTokenStore {
 void main() {
   test('failed secure deletion clears UI state and blocks sign-in until removal succeeds', () async {
     final store = FailingClearStore();
-    final auth = AuthProvider(FakeAuthApi(), store);
+    final auth = AuthProvider(FakeAuthApi(role: UserRole.admin), store);
     await auth.restoreSession();
     await auth.login('test@example.invalid', 'synthetic-test-password');
     await auth.logout();
@@ -40,7 +40,7 @@ void main() {
   test(
     'login stores only token, restores profile and logout clears session',
     () async {
-      final api = FakeAuthApi();
+      final api = FakeAuthApi(role: UserRole.admin);
       final store = MemoryTokenStore();
       final auth = AuthProvider(api, store);
       await auth.restoreSession();
@@ -50,7 +50,7 @@ void main() {
         true,
       );
       expect(await store.read(), isNotNull);
-      expect(auth.user!.role, UserRole.technician);
+      expect(auth.user!.role, UserRole.admin);
       final restored = AuthProvider(api, store);
       await restored.restoreSession();
       expect(restored.status, AuthStatus.authenticated);
@@ -67,7 +67,8 @@ void main() {
     () async {
       final store = MemoryTokenStore();
       await store.write('opaque-test-session');
-      final api = FakeAuthApi()..profileFailure = const ApiFailure('Offline');
+      final api = FakeAuthApi(role: UserRole.admin)
+        ..profileFailure = const ApiFailure('Offline');
       final auth = AuthProvider(api, store);
       await auth.restoreSession();
       expect(auth.status, AuthStatus.restoreError);
@@ -85,7 +86,8 @@ void main() {
   );
 
   test('pending login cannot restore a session after logout; old 401 cannot clear a new login', () async {
-    final api = FakeAuthApi()..pendingLogin = Completer<AuthResult>();
+    final api = FakeAuthApi(role: UserRole.admin)
+      ..pendingLogin = Completer<AuthResult>();
     final store = MemoryTokenStore();
     final auth = AuthProvider(api, store);
     await auth.restoreSession();
@@ -111,7 +113,7 @@ void main() {
   test(
     'incorrect credentials show safe error and do not persist a token',
     () async {
-      final api = FakeAuthApi()
+      final api = FakeAuthApi(role: UserRole.admin)
         ..loginFailure = const ApiFailure(
           'Invalid email or password.',
           status: 401,

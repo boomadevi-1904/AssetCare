@@ -9,4 +9,4 @@ export function login(service) {
   };
 }
 
-export function profile(req, res) { res.json({ user: req.user }); }
+export function profile(req, res) { const { sessionId, ...user } = req.user; res.json({ user }); }

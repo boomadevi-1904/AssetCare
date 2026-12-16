@@ -22,6 +22,9 @@ class AuthInterceptor extends Interceptor {
         (path.isEmpty || uri.path.startsWith('$path/'));
     if (sameBackend &&
         !uri.path.endsWith('/api/auth/login') &&
+        !uri.path.contains('/api/auth/technician/verify-activation') &&
+        !uri.path.contains('/api/auth/technician/set-pin') &&
+        !uri.path.contains('/api/auth/technician/pin-login') &&
         auth.accessToken != null) {
       options.headers['Authorization'] = 'Bearer ${auth.accessToken}';
       options.extra['authGeneration'] = auth.generation;
@@ -33,7 +36,11 @@ class AuthInterceptor extends Interceptor {
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final generation = err.requestOptions.extra['authGeneration'];
     if (err.response?.statusCode == 401 && generation is int) {
-      unawaited(auth.expireIfCurrent(generation));
+      final data = err.response?.data;
+      final code = data is Map ? data['code'] : null;
+      unawaited(
+        auth.rejectSession(generation, code: code is String ? code : null),
+      );
     }
     handler.next(err);
   }
