@@ -12,6 +12,13 @@ import 'core/theme/app_theme.dart';
 import 'features/preparation/preparation_provider.dart';
 import 'core/native/native_services.dart';
 import 'core/native/draft_storage.dart';
+import 'core/database/local_record.dart';
+import 'core/database/local_store.dart';
+import 'core/storage/evidence_files.dart';
+import 'features/synchronization/sync_provider.dart';
+import 'features/inspections/inspections_api.dart';
+import 'features/assets/services/cached_assets_api.dart';
+import 'features/notifications/push_service.dart';
 import 'features/dashboard/dashboard_provider.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/dashboard/dashboard_shell.dart';
@@ -25,8 +32,9 @@ import 'features/assets/services/assets_api.dart';
 
 void _noAction() {}
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PushService.instance.initialize();
   runApp(const AssetCareApp());
 }
 
@@ -53,6 +61,8 @@ class _AssetCareAppState extends State<AssetCareApp>
   late final AuthProvider _auth;
   late final AssetsApi _assets;
   String? _protectedIdentity;
+  InspectionStore? _localStore;
+  String? _localOwner;
 
   @override
   void initState() {
@@ -97,6 +107,11 @@ class _AssetCareAppState extends State<AssetCareApp>
     if (_protectedIdentity != null && current != _protectedIdentity) {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
+      _localStore = null;
+      _localOwner = null;
+      if (_auth.status != AuthStatus.locked) {
+        unawaited(PushService.instance.endSession());
+      }
     }
     _protectedIdentity = current;
   }
@@ -207,11 +222,34 @@ class _AssetCareAppState extends State<AssetCareApp>
             home: _home(auth),
           );
           if (auth.user != null) {
+            final owner = auth.user!.id, generation = auth.generation;
+            if (_localOwner != owner || _localStore == null) {
+              _localOwner = owner;
+              _localStore = createInspectionStore(owner);
+            }
+            final store = _localStore!;
             // This scope and the Navigator are discarded on logout/user change.
             app = ChangeNotifierProvider(
               key: ValueKey(identity),
-              create: (_) =>
-                  AssetsProvider(_assets, isAdmin: auth.user!.isAdmin)..load(),
+              create: (_) => AssetsProvider(
+                auth.user!.isAdmin || widget.assetsApi != null
+                    ? _assets
+                    : CachedAssetsApi(_assets, store),
+                isAdmin: auth.user!.isAdmin,
+              )..load(),
+              child: app,
+            );
+            app = ChangeNotifierProvider(
+              key: ValueKey('sync-$identity'),
+              create: (_) => SyncProvider(
+                store: store,
+                transport: DioInspectionTransport(ApiGateway(_dio)),
+                files: EvidenceFiles(owner),
+                authorized: () =>
+                    _auth.user?.id == owner &&
+                    _auth.generation == generation &&
+                    _auth.status == AuthStatus.authenticated,
+              )..initialize(),
               child: app,
             );
           }

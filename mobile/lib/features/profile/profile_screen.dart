@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/providers/auth_provider.dart';
+import '../settings/settings_screen.dart';
+import '../synchronization/sync_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.openDiagnostics});
@@ -35,7 +37,7 @@ class ProfileScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           title: Text('Application version'),
-          subtitle: Text('0.1.0+1'),
+          subtitle: Text('0.2.0+2'),
         ),
         ListTile(
           title: const Text('Development diagnostics'),
@@ -44,6 +46,13 @@ class ProfileScreen extends StatelessWidget {
           onTap: openDiagnostics,
         ),
         if (!user.isAdmin) ...[
+          ListTile(
+            title: const Text('Synchronization center'),
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const SyncScreen()),
+            ),
+          ),
           SwitchListTile(
             title: const Text('Biometric session unlock'),
             subtitle: const Text(
@@ -97,8 +106,15 @@ class ProfileScreen extends StatelessWidget {
           label: const Text('Logout'),
         ),
         const SizedBox(height: 16),
+        ListTile(
+          title: const Text('Settings and privacy'),
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          ),
+        ),
         const Text(
-          'Logout requests server session revocation and removes local session data. Technician device registration is preserved for PIN login.',
+          'Logout requests server session revocation and removes the session token. Technician device registration and owner-isolated pending inspections are preserved.',
         ),
       ],
     );

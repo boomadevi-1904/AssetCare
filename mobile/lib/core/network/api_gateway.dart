@@ -69,7 +69,7 @@ class ApiGateway {
       400 => 'Check the entered values and try again.',
       401 => 'Your session is invalid or expired. Please sign in.',
       403 => 'You do not have permission to do this.',
-      404 => 'The requested asset is unavailable.',
+      404 => 'The requested record is unavailable.',
       409 => 'A unique value already exists or the account requires an update.',
       423 => 'Account temporarily locked. Try later or contact ADMIN.',
       429 => 'Too many login attempts. Please try again later.',
