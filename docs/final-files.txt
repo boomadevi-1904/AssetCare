@@ -70,6 +70,9 @@ mobile/lib/core/network/api_gateway.dart
 mobile/lib/core/storage/evidence_files.dart
 mobile/lib/core/storage/evidence_files_io.dart
 mobile/lib/core/storage/evidence_files_web.dart
+mobile/lib/features/assets/models/asset.dart
+mobile/lib/features/assets/screens/asset_detail_screen.dart
+mobile/lib/features/assets/screens/assets_screen.dart
 mobile/lib/features/assets/services/cached_assets_api.dart
 mobile/lib/features/auth/models/app_user.dart
 mobile/lib/features/auth/providers/auth_provider.dart

@@ -80,3 +80,15 @@ activation for the **same user UUID** to recover work. A different account with 
 same phone/name cannot access it. A server-inactive asset needs ADMIN assistance.
 Do not uninstall or clear app storage while pending work exists. There is no
 cross-owner export or administrator override in the client.
+
+
+Cache kinds are additionally namespaced by ADMIN/TECHNICIAN, preventing previously
+privileged cached dashboards/history from appearing after a role change. Pending
+work stays keyed by the stable owner UUID, so role/cache cleanup cannot erase it.
+Cached asset/details views show their origin and disable state-changing actions
+until refreshed. A live form retains its UUID when reopened; after restart use
+Continue Draft in Synchronization Center. Queuing retires only its matching
+transient preparation, preserving unrelated in-progress work and persistent files.
+Before a form camera capture, the incomplete draft is persisted. Recovered
+owner-bound camera results can be explicitly attached to a chosen draft; selecting
+an asset preserves an unassigned recovered photo instead of discarding it.

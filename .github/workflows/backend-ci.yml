@@ -1,6 +1,8 @@
 name: Backend CI
 on:
-  push: {branches: [main]}
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', 'mobile/README.md']
   pull_request: {branches: [main]}
   workflow_dispatch:
 permissions: {contents: read}

@@ -21,8 +21,8 @@ not a completion claim.
 - [x] Phase 14: container and CI configuration.
 - [ ] Phase 15: web build passed; ARM64 debug build will use candidate-branch CI because local disk headroom is below 1 GiB.
 - [x] Phase 16: current architecture, contracts and operations documentation.
-- [ ] Phase 17: secret and targeted Git review.
-- [ ] Phase 18: verified logical commits.
+- [x] Phase 17: secret and targeted Git review.
+- [x] Phase 18: verified logical commits.
 - [ ] Phase 19: normal push preserving remote history.
 - [ ] Phase 20: remote hash and CI verification.
 - [ ] Phase 21: factual final report.
@@ -46,3 +46,8 @@ was stopped and only its identified generated outputs/processes were cleaned.
 The previous complete 81-test pass remains valid evidence for that checkpoint.
 Two additional queue/message regressions and the updated source await remote CI;
 no local 83-test pass is claimed. Main remains unchanged until candidate CI passes.
+
+
+Remote checkpoint: PostgreSQL 17.12/backend/container CI and Flutter CI (83 tests,
+clean analysis/format, final-source web build) passed on 7e70e26. Candidate PR #1
+is open in draft; main remains unchanged while Android compilation runs.

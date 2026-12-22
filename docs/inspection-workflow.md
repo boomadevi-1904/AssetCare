@@ -75,3 +75,10 @@ flowchart LR
   A -->|Yes| F[Inspection preparation and form]
   A -->|No| E[Explain online lookup or unavailable asset]
 ```
+
+
+Asset details link directly to asset-filtered inspections and maintenance. The
+Reports action reuses actual server aggregation. Cached asset/history details are
+labelled explicitly; private server photos require connectivity, with retained
+local copies available from Synchronization Center. Reopening the same live draft
+retains its submission ID; once queued, its temporary preparation is retired.

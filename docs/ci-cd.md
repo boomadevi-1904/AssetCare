@@ -51,3 +51,9 @@ an app installed using this Mac's original debug key. Do not uninstall/clear the
 installed app to bypass a signature mismatch. For a data-preserving phone update,
 free sufficient local disk and build with the original local debug keystore, then
 verify actual update behavior. CI signing metadata is included with the artifact.
+
+
+Web output is also uploaded as an Actions artifact (7 days). Android Gradle
+dependencies use the setup-java cache. Documentation-only pushes to main do not
+repeat application compilation; source, dependency, workflow and configuration
+changes still trigger the full checks. Pull-request checks remain enabled.

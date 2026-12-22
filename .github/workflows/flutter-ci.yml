@@ -1,6 +1,8 @@
 name: Flutter CI
 on:
-  push: {branches: [main]}
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', 'mobile/README.md']
   pull_request: {branches: [main]}
   workflow_dispatch:
 permissions: {contents: read}
@@ -22,3 +24,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test --concurrency=1
       - run: flutter build web --no-wasm-dry-run --dart-define=API_BASE_URL=http://127.0.0.1:5000
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AssetCare-web-${{ github.sha }}
+          path: mobile/build/web/
+          retention-days: 7

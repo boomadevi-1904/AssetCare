@@ -69,7 +69,7 @@ blockers and authorized signing. iOS remains deferred.
 | SQL integration | 23 passed, intentional rollback, real isolated PostgreSQL 18.3 |
 | Concurrency | 14 passed with independent committed marker-checked fixtures; includes duplicate/review/push-logout races |
 | Isolated migrations/status/seed/db verify | Passed; temporary cluster stopped and removed; original 5432 untouched |
-| Flutter | 81 tests passed before the final two edge-case regressions; final 83-test run pending CI; mocked network/native, real temporary SQLite reopen and private filesystem isolation |
+| Flutter | 83 tests passed in GitHub Actions on the final candidate; mocked network/native, real temporary SQLite reopen and private filesystem isolation |
 | Final Flutter analysis/format | Clean after mechanical style fixes; no lint suppression |
 | Live isolated HTTP | Real login/reauth/onboarding/PIN, multipart submissions, one record/object under duplicate race, private image access, review race, history, maintenance/notifications and revocation; object storage injected in memory |
 | Original /api/health | HTTP 200; independent liveness verified with a temporary listener |
@@ -187,3 +187,29 @@ was stopped and only its identified generated outputs/processes were cleaned.
 The previous complete 81-test pass remains valid evidence for that checkpoint.
 Two additional queue/message regressions and the updated source await remote CI;
 no local 83-test pass is claimed. Main remains unchanged until candidate CI passes.
+
+
+## Verified candidate CI checkpoint
+
+At candidate commit 7e70e2695cd26d3ccbab97a8014dd92a7bfc4bd4, Backend CI
+passed on pinned PostgreSQL 17.12 and built/checked the non-root runtime container.
+Flutter CI passed all **83 tests**, clean analysis/format and final-source web
+compilation. The last local refresh's disk failure is not counted as a pass; this
+remote result now verifies the two final queue/message regressions.
+
+- Backend: https://github.com/boomadevi-1904/AssetCare/actions/runs/51038568505
+- Flutter: https://github.com/boomadevi-1904/AssetCare/actions/runs/51038568331
+- Android build: https://github.com/boomadevi-1904/AssetCare/actions/runs/51038568442 (in progress at this checkpoint).
+
+The Android setup failure was a runner PATH issue, fixed by invoking the explicit
+SDK manager path and the legitimate android-37.0 package. Main is still unchanged
+until Android CI succeeds. No original Docker repair or phone acceptance is implied.
+
+
+The first candidate ARM64 APK completed successfully in run 51038568442, including
+package/version/signature checks and artifact upload. Final integration review
+then added explicit cached asset/detail labels, asset-linked history/maintenance,
+Reports, stable live-draft reopening, matching-only transient retirement and
+role-separated caches. The complete final suite now contains 86 tests and awaits
+its final candidate run; the earlier 83-test and APK evidence is a checkpoint, not
+a claim that those later source changes were already built.
