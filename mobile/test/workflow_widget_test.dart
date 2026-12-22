@@ -89,6 +89,28 @@ class PreviewFiles extends EvidenceFiles {
   );
 }
 
+class MixedQueueTransport extends fixtures.Transport {
+  MixedQueueTransport(this.failedId);
+  final String failedId;
+  final Map<String, Map<String, dynamic>> remote = {};
+  @override
+  Future<Map<String, dynamic>?> reconcile(String id) async => remote[id];
+  @override
+  Future<Map<String, dynamic>> submit(
+    LocalInspection r,
+    List<Uint8List> photos,
+  ) async {
+    if (r.id == failedId) {
+      throw const ApiFailure('Storage unavailable', status: 503);
+    }
+    return remote[r.id] = {
+      ...r.payload,
+      'id': 'confirmed-fixture',
+      'technicianId': r.ownerId,
+    };
+  }
+}
+
 class TransientStorage extends DraftStorage {
   @override
   Future<void> openScope(String owner, String scope) async {}
@@ -308,6 +330,59 @@ void main() {
       expect(find.text('Discard local copy'), findsNothing);
       expect(find.text('Continue draft'), findsNothing);
       expect(find.text('Retry / reconcile'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'review success is specific to this inspection when another queued record succeeds',
+    (tester) async {
+      final row = fixtures.record(state: SyncState.draft)
+        ..assetSnapshot = {'name': 'Test pump', 'assetCode': 'TEST-001'};
+      final store = MemoryInspectionStore(fixtures.owner),
+          api = MixedQueueTransport(row.id);
+      await store.put(fixtures.record());
+      final worker = SyncProvider(
+        store: store,
+        transport: api,
+        files: PreviewFiles(),
+        authorized: () => true,
+        listenConnectivity: false,
+      );
+      await show(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => InspectionReviewScreen(record: row),
+                ),
+              ),
+              child: const Text('Open review'),
+            ),
+          ),
+        ),
+        admin: false,
+        worker: worker,
+      );
+      await tester.tap(find.text('Open review'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Submit Inspection'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Submit Inspection'));
+      await tester.pumpAndSettle();
+      expect(
+        (await store.records()).firstWhere((r) => r.id == row.id).state,
+        SyncState.retryableFailure,
+      );
+      expect(find.text('Submitted successfully.'), findsNothing);
+      expect(
+        find.text('Saved offline. Waiting for synchronization.'),
+        findsOneWidget,
+      );
     },
   );
 }

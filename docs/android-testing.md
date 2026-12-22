@@ -42,3 +42,10 @@ HTTPS and authorized signing. Never disable certificate verification.
 Use unique synthetic test accounts/evidence. Never include real credentials or
 precise personal locations in screenshots or reports. Record each actual result,
 device/OS/build, API readiness and Firebase project configuration privately.
+
+
+CI creates an ephemeral debug signing certificate. Its artifact may not update
+an app installed using this Mac's original debug key. Do not uninstall/clear the
+installed app to bypass a signature mismatch. For a data-preserving phone update,
+free sufficient local disk and build with the original local debug keystore, then
+verify actual update behavior. CI signing metadata is included with the artifact.

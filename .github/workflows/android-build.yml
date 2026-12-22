@@ -26,6 +26,12 @@ jobs:
       - name: Version, commit and checksum
         run: |
           python3 tool/package_apk.py
+      - name: Verify APK identity and signing
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/app/outputs/flutter-apk/app-debug.apk > build/distribution/apk-metadata.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-debug.apk > build/distribution/signing-info.txt
+          head -n 1 build/distribution/apk-metadata.txt
+          cat build/distribution/signing-info.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: AssetCare-debug-arm64-${{ github.sha }}

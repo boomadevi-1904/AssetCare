@@ -65,7 +65,7 @@ class Transport implements InspectionTransport {
   @override
   Future<Map<String, dynamic>?> reconcile(String id) async {
     checks++;
-    return committed;
+    return committed?['clientSubmissionId'] == id ? committed : null;
   }
 
   @override
@@ -83,6 +83,19 @@ class Transport implements InspectionTransport {
     };
     if (loseResponse) throw const ApiFailure('Lost response');
     return committed!;
+  }
+}
+
+class GatedTransport extends Transport {
+  final started = Completer<void>(), release = Completer<void>();
+  @override
+  Future<Map<String, dynamic>> submit(
+    LocalInspection r,
+    List<Uint8List> photos,
+  ) async {
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    return super.submit(r, photos);
   }
 }
 
@@ -336,4 +349,23 @@ void main() {
       worker.dispose();
     },
   );
+  test('work queued after an active worker snapshot triggers a second serialized pass', () async {
+    final store = MemoryInspectionStore(owner), api = GatedTransport();
+    await store.put(record());
+    final worker = sync(store, api), done = Completer<void>();
+    worker.addListener(() {
+      if (!done.isCompleted &&
+          worker.records.length == 2 &&
+          worker.records.every((r) => r.state == SyncState.synced))
+        done.complete();
+    });
+    final first = worker.sync();
+    await api.started.future;
+    await worker.save(record(state: SyncState.draft), queue: true);
+    api.release.complete();
+    await first;
+    await done.future.timeout(const Duration(seconds: 2));
+    expect(api.submissions, 2);
+    worker.dispose();
+  });
 }

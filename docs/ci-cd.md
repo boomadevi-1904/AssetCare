@@ -44,3 +44,10 @@ Check [GitHub Actions](https://github.com/boomadevi-1904/AssetCare/actions) or u
 configuration until an actual remote run provides evidence. Do not claim CI passed
 or an artifact exists merely because YAML is committed. Branch protection must
 be respected; use a PR if main rejects direct pushes. No forced push.
+
+
+CI creates an ephemeral debug signing certificate. Its artifact may not update
+an app installed using this Mac's original debug key. Do not uninstall/clear the
+installed app to bypass a signature mismatch. For a data-preserving phone update,
+free sufficient local disk and build with the original local debug keystore, then
+verify actual update behavior. CI signing metadata is included with the artifact.

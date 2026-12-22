@@ -31,6 +31,7 @@ class SyncProvider extends ChangeNotifier {
   List<LocalInspection> records = [];
   bool online = false, running = false, _disposed = false, autoSync = true;
   bool _authenticationBlocked = false;
+  int _reachabilityFailures = 0;
   String? message;
   DateTime? lastSuccess;
   Future<void>? _worker;
@@ -171,6 +172,7 @@ class SyncProvider extends ChangeNotifier {
       await transport.authorize();
       if (!_current) return;
       online = true;
+      _reachabilityFailures = 0;
       final rows = await store.records();
       for (final row in rows) {
         if (!_current) break;
@@ -270,6 +272,7 @@ class SyncProvider extends ChangeNotifier {
       }
     } catch (error) {
       online = false;
+      _reachabilityFailures++;
       if (error is ApiFailure && [401, 403].contains(error.status)) {
         _authenticationBlocked = true;
       }
@@ -294,8 +297,20 @@ class SyncProvider extends ChangeNotifier {
                 .map((r) => r.nextAttempt!)
                 .toList()
               ..sort();
-        if (autoSync && _current && !_authenticationBlocked && due.isNotEmpty) {
-          final delay = due.first.difference(clock());
+        final queued = records.any((r) => r.state == SyncState.queued);
+        if (autoSync &&
+            _current &&
+            !_authenticationBlocked &&
+            (due.isNotEmpty || queued)) {
+          final delay = queued
+              ? online
+                    ? Duration.zero
+                    : Duration(
+                        seconds:
+                            min(900, 5 * (1 << min(_reachabilityFailures, 8))) +
+                            random.nextInt(5),
+                      )
+              : due.first.difference(clock());
           _retry = Timer(
             delay.isNegative ? const Duration(seconds: 10) : delay,
             () => unawaited(sync()),

@@ -69,7 +69,7 @@ blockers and authorized signing. iOS remains deferred.
 | SQL integration | 23 passed, intentional rollback, real isolated PostgreSQL 18.3 |
 | Concurrency | 14 passed with independent committed marker-checked fixtures; includes duplicate/review/push-logout races |
 | Isolated migrations/status/seed/db verify | Passed; temporary cluster stopped and removed; original 5432 untouched |
-| Flutter | 81 tests passed; mocked network/native, real temporary SQLite reopen and private filesystem isolation |
+| Flutter | 81 tests passed before the final two edge-case regressions; final 83-test run pending CI; mocked network/native, real temporary SQLite reopen and private filesystem isolation |
 | Final Flutter analysis/format | Clean after mechanical style fixes; no lint suppression |
 | Live isolated HTTP | Real login/reauth/onboarding/PIN, multipart submissions, one record/object under duplicate race, private image access, review race, history, maintenance/notifications and revocation; object storage injected in memory |
 | Original /api/health | HTTP 200; independent liveness verified with a temporary listener |
@@ -100,7 +100,7 @@ GitHub runs succeed. No release publishing or public deployment is configured.
 
 Application ID com.assetcare.assetcare is unchanged. Version **0.2.0+2** increases
 both prior 0.1.0+1 fields and deliberately avoids claiming accepted 1.0.0.
-Local final web build passed in 22.7 seconds at mobile/build/web. Android local
+Local checkpoint web build passed in 22.7 seconds before the last two queue-edge changes at mobile/build/web. Android local
 build is deferred to candidate-branch CI because local disk headroom is below
 1 GiB. No new APK/path/size/checksum/signing success is claimed yet. Intended local
 APK path remains mobile/build/app/outputs/flutter-apk/app-debug.apk. Production
@@ -179,3 +179,11 @@ Future work: supported secure production object storage and HTTPS/signing,
 reviewed local encryption/key lifecycle and retention, accepted physical workflows,
 real FCM delivery, richer exports/report filters, and optional carefully justified
 background scheduling/iOS. Do not promise continuous Android background sync.
+
+
+Final local build checkpoint: a completed web build is preserved. The last local
+full-test refresh hit OS error 28 while copying a compiler output; that attempt
+was stopped and only its identified generated outputs/processes were cleaned.
+The previous complete 81-test pass remains valid evidence for that checkpoint.
+Two additional queue/message regressions and the updated source await remote CI;
+no local 83-test pass is claimed. Main remains unchanged until candidate CI passes.

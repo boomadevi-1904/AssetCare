@@ -286,14 +286,17 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
     try {
       await sync.save(widget.record, queue: true, synchronize: false);
       if (online) await sync.sync();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            sync.message ?? 'Saved offline. Waiting for synchronization.',
-          ),
-        ),
+      final saved = (await sync.store.records()).firstWhere(
+        (r) => r.id == widget.record.id,
       );
+      final resultMessage = saved.state == SyncState.synced
+          ? 'Submitted successfully.'
+          : saved.state == SyncState.actionRequired
+          ? 'Saved offline. Synchronization requires attention.'
+          : 'Saved offline. Waiting for synchronization.';
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(resultMessage)));
       Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
