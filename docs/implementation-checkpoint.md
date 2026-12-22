@@ -150,3 +150,7 @@ Manual airplane-mode/role-switch/photo/review/restart tests are documented in
 Source and local test work is preserved; no phone/emulator/backend dependency is
 introduced. The blockers are execution sandbox IPC and GitHub connectivity, not
 Keychain, available storage or a missing connected Android device.
+
+Final privacy check: exported demo-inspections directories are also ignored at any
+repository depth, alongside existing database/sidecar, captured-photo and APK rules.
+Documentation commit: e3e0a6e. All delivery/source commits remain local.

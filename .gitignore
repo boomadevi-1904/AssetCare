@@ -88,3 +88,6 @@ tmp/
 
 # Project-local tooling snapshots; never commit SDKs or build caches.
 /.tooling/
+
+# Exported app-private demo evidence, if copied into this repository.
+demo-inspections/
