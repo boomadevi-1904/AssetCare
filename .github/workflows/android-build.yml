@@ -1,0 +1,34 @@
+name: Android debug APK
+on:
+  push: {branches: [main]}
+  pull_request: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run: {working-directory: mobile}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with: {flutter-version: '3.50.2', channel: stable, cache: true}
+      - run: flutter pub get --enforce-lockfile
+      - name: Ensure Android compile SDK
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0" > /dev/null
+      - run: flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+      - name: Version, commit and checksum
+        run: |
+          python3 tool/package_apk.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AssetCare-debug-arm64-${{ github.sha }}
+          path: mobile/build/distribution/
+          if-no-files-found: error
+          retention-days: 14
