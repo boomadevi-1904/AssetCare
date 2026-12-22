@@ -1,13 +1,13 @@
-name: Android debug APK
+name: Android standalone demo APK
 on:
   push:
-    branches: [main]
+    branches: [main, feat/complete-assetcare-mvp]
     paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', 'mobile/README.md']
   pull_request: {branches: [main]}
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   build:
@@ -24,19 +24,23 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Ensure Android compile SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null'
-      - run: flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+      - name: Verify source and local workflows
+        run: |
+          dart format --output=none --set-exit-if-changed lib test tool
+          flutter analyze
+          flutter test --concurrency=1
+          flutter test --concurrency=1 --dart-define=APP_MODE=demo test/demo_startup_test.dart
+      - run: flutter build apk --debug --target-platform android-arm64 --dart-define=APP_MODE=demo
       - name: Version, commit and checksum
         run: |
-          python3 tool/package_apk.py
-      - name: Verify APK identity and signing
+          python3 tool/package_apk.py --mode demo
+      - name: Show verified APK identity and signing
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging build/app/outputs/flutter-apk/app-debug.apk > build/distribution/apk-metadata.txt
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-debug.apk > build/distribution/signing-info.txt
           head -n 1 build/distribution/apk-metadata.txt
           cat build/distribution/signing-info.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AssetCare-debug-arm64-${{ github.sha }}
+          name: AssetCare-demo-debug-arm64-${{ github.sha }}
           path: mobile/build/distribution/
           if-no-files-found: error
           retention-days: 14
