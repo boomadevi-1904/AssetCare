@@ -21,7 +21,7 @@ jobs:
         with: {flutter-version: '3.50.2', channel: stable, cache: true}
       - run: flutter pub get --enforce-lockfile
       - name: Ensure Android compile SDK
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0" > /dev/null
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null'
       - run: flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:5000
       - name: Version, commit and checksum
         run: |
