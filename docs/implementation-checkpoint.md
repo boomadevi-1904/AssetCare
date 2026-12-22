@@ -1,5 +1,81 @@
 # AssetCare standalone demo checkpoint
 
+## Current GitHub continuation — 2026-12-23
+
+This supersedes older publication/merge instructions below. The user reports all
+pre-existing commits pushed and latest observed Backend/Flutter CI PASS, Android
+APK CI FAIL. The local tree is initially clean at 5eecc32513f38950ec9af704d879d740d965b7ec,
+matching cached origin/feat/complete-assetcare-mvp. These refs are not live checks.
+User now authorizes normal push, verified PR merges into main, conflict resolution,
+closing genuinely completed issues/PRs and removing safely merged obsolete
+branches. Do not force push/rewrite history, bypass protection or delete unmerged
+work. Only boomadevi-1904/AssetCare may be accessed. PR #1 is the specified PR.
+
+### Local CI packaging fix completed
+
+- Inspected all three workflows, Android Gradle settings and packager. The strict
+  equality assertion on the entire native-code list rejects the accepted APK's
+  other-ABI plugin libraries despite its ARM64 Flutter runtime. This is a confirmed
+  local defect; failed remote logs are unavailable, so exact run diagnosis remains
+  unverified. Do not pretend that a remote log was inspected.
+- package_apk.py now accepts extra plugin ABI directories while requiring advertised
+  arm64-v8a and a nonempty lib/arm64-v8a/libflutter.so. Keeps identity/version/SDK/
+  debug certificate validation, apksigner verification and SHA-256. Adds nativeAbis
+  and flutterEngineAbis to actual build-info metadata. Entry point is import-safe.
+- Added 10 focused stdlib Python regressions under mobile/tool/tests and ran them:
+  **10 passed**. Android workflow runs these before building; no tests disabled.
+- Ran the actual packager successfully against the accepted user APK without a
+  rebuild. Identity com.assetcare.assetcare.demo, version 0.3.0+3, API 24/36,
+  Android Debug signature, nativeAbis arm64-v8a/armeabi-v7a/x86_64, Flutter engine
+  arm64-v8a. Size 122,021,853 bytes. SHA-256 remains
+  965f001dd8c024567eb79d756494243571d8b4be034c2d13edc5378c1085e617.
+- Accepted source APK modification time remains 1797960380453922055 ns. Local
+  packaged output is an ignored hard link under build/distribution; not a GitHub
+  artifact or new APK build. Metadata honestly records packaging-time sourceDirty.
+- All workflow YAML parses and git diff whitespace checks pass. No application,
+  Gradle/AGP/Kotlin/SDK versions, backend tests or UI/architecture were changed.
+  Existing automated/physical acceptance is not rerun or misattributed.
+
+### Genuine remote-access blocker
+
+- Repo API probe: curl (6) Could not resolve host: api.github.com; HTTP status 000.
+  Public Actions/PR #1 web reads also inaccessible.
+- GitHub connection is now installed (directory/permission metadata confirms it),
+  but repository/Actions tools are not exposed in this session. Permission metadata
+  has no recorded scopes; that alone is not proof of an OAuth permission denial.
+- No environment GH_TOKEN/GITHUB_TOKEN exists. Configured helper osxkeychain was
+  read by name only; not invoked/changed. No Keychain/credential access occurred.
+- Asked user asynchronously to refresh GitHub tools while continuing local fixes.
+  No push/merge/remote issue closure/branch deletion can be safely done until tool
+  access or permitted network/authentication is available. No check/protection is
+  bypassed, and no remote success or downloadable Actions URL is invented.
+- Remote branch inventory, open PR/issue review, failed logs, mergeability,
+  protection and workflow checks are not verified from cached Git branches.
+
+### Exact remaining work
+
+1. Refresh/reconnect the existing GitHub connection so repo tools are callable;
+   do not request token values, use Keychain or change Git/global settings.
+2. Inspect only AssetCare: PR #1 plus open PRs/issues/branches, failed Android logs
+   and actual workflow checks/protection. Review the complete diff for the actual
+   candidate SHA; preserve existing remote work and resolve only real conflicts.
+3. Push the local fix normally (or use an authorized non-force GitHub update),
+   verify Backend, Flutter and Android PASS at that SHA, download/verify the actual
+   Actions APK and retain its real workflow/artifact links.
+4. Merge completed verified PR work into main respecting protections, verify main
+   SHA/post-merge workflows; close only resolved issues and remove only branches
+   whose work is proven merged. Update final report with actual links/results.
+
+The standalone app is complete and user-accepted (101 tests passed/1 skipped;
+28/28 physical checks, user-performed). Only the new local CI fix is awaiting
+publication/remote validation/main integration. Disk at start: ~16 GiB; no app
+rebuild, unrelated cleanup, global tools or system/credential changes.
+
+---
+
+## Previous standalone closure (historical GitHub status)
+
+
 ## Current closure — standalone demo accepted; GitHub delivery blocked
 
 This section supersedes all older blocked-build, pending-phone and percentage

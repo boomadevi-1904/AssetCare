@@ -22,6 +22,8 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with: {flutter-version: '3.50.2', channel: stable, cache: true}
       - run: flutter pub get --enforce-lockfile
+      - name: Test APK packaging verification
+        run: python3 -m unittest discover -s tool/tests -v
       - name: Ensure Android compile SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null'
       - name: Verify source and local workflows

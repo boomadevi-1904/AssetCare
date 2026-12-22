@@ -25,8 +25,12 @@ The audit artifact records known findings. A narrow gate accepts only current
 MinIO-path package/severity/advisory exceptions; new findings fail the job. It is
 not a clean production audit. Flutter CI enforces lockfile, formatting, analysis,
 serial tests and a web development build. Android workflow creates only a debug
-APK for com.assetcare.assetcare, embeds version/source commit in build-info.json,
-and generates SHA256SUMS.txt. The APK artifact expires after 14 days; audit after
+standalone APP_MODE=demo APK for com.assetcare.assetcare.demo, verifies actual
+identity/version/SDK/debug certificate, embeds version/source commit in
+build-info.json, and generates SHA256SUMS.txt. Packaging requires an ARM64 Flutter
+engine and advertised arm64-v8a ABI; additional native plugin ABIs are accepted.
+Metadata separately reports nativeAbis and flutterEngineAbis. Ten stdlib Python
+packaging regressions run before the build, preserving existing Flutter checks. The APK artifact expires after 14 days; audit after
 7 days. APK/AAB/build outputs are ignored by Git.
 
 ```mermaid
@@ -57,3 +61,30 @@ Web output is also uploaded as an Actions artifact (7 days). Android Gradle
 dependencies use the setup-java cache. Documentation-only pushes to main do not
 repeat application compilation; source, dependency, workflow and configuration
 changes still trigger the full checks. Pull-request checks remain enabled.
+
+## Current CI continuation and access boundary
+
+The user reports pre-existing commits are pushed and latest observed Backend CI
+and Flutter CI passed; Android APK CI failed. Live run logs and current results
+are not available to this session, so the failed remote step/root cause is not
+claimed as observed. Local source inspection confirmed the strict ABI defect:
+requiring the entire aapt native-code list to equal arm64-v8a rejects the accepted
+APK, whose Flutter engine is ARM64 but plugin libraries include other ABIs.
+That defect is fixed, ten regression tests passed, and the real accepted APK was
+packaged with verified signature/metadata/checksum. No Gradle/tool version changes
+were justified by available evidence; no app source or architecture changed.
+
+Terminal access fails `Could not resolve host: api.github.com`; public web run/PR
+lookups are inaccessible. The GitHub connection is installed but this session has
+no callable repository or Actions tools. The osxkeychain helper must not be
+invoked under the user's restriction. Current remote status, protection rules,
+PRs/issues/conflicts and post-merge workflows cannot be safely acted on yet.
+
+The user's current authorization permits normal pushes, verified PR merges into
+main, resolving genuinely completed issues and deleting safely merged branches.
+It supersedes earlier no-main-merge instructions for this continuation only.
+Proceed only once actual remote checks and branch state can be inspected; never
+force push, bypass checks, close unresolved work or delete an unmerged branch.
+After publication, verify checks for the exact candidate SHA, merge verified work,
+verify main's actual SHA and post-merge checks, and link its real artifact URL.
+No successful remote artifact or completed merge is claimed at this checkpoint.

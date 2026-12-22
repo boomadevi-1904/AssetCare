@@ -184,14 +184,26 @@ shasum -a 256 /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/output
 "$HOME/Library/Android/sdk/build-tools/36.0.0/apksigner" verify --verbose --print-certs /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-The existing Android workflow is retained unchanged. It defines analysis/tests,
-a demo build and a commit-specific artifact with 14-day retention. Current remote
-runs/artifacts cannot be verified from this environment. Also, the optional
-`tool/package_apk.py` currently demands an archive containing exactly one ABI;
-its check would reject this valid, user-accepted APK because of bundled non-ARM64
-plugin libraries. It was not run during closure. Local verification used installed
-aapt/apksigner and SHA-256 directly, preserving the accepted APK. Any future CI
-packaging adjustment is separate from this completed documentation-only closure.
+The Android workflow defines analysis/tests, a demo build and a commit-specific
+artifact retained for 14 days. It now also runs ten Python packaging regressions.
+The packager verifies `arm64-v8a` is advertised and a nonempty ARM64 Flutter engine
+exists in the ZIP, while allowing native plugin libraries for other ABIs. It
+records both `nativeAbis` and `flutterEngineAbis` in build-info.json; this avoids
+mistaking extra plugin ABIs for a missing ARM64-compatible runtime.
+
+Local verification during the CI continuation succeeded using the existing APK:
+
+```sh
+python3 -m unittest discover -s tool/tests -v
+python3 tool/package_apk.py --mode demo
+```
+
+Ten tests passed, and packaging verified the actual identity/version/SDK/signature
+and SHA-256 without rebuilding or changing the original APK. Local packaged output
+is ignored under build/distribution. It is not a GitHub Actions artifact, and its
+metadata honestly records the source commit/dirty state at packaging time.
+Current remote logs/status and a downloadable Actions artifact still require a
+working GitHub tool connection or permitted network/authentication route.
 
 ## Transfer and install on Vivo
 
@@ -253,7 +265,11 @@ sanitized UI screenshots into `docs/screenshots/`, and omit raw private photos,
 PINs/codes and identifying/GPS/company information. No screenshot evidence was
 created or independently reviewed during this closure.
 
-GitHub publication is the remaining external blocker: shell DNS resolution failed,
-public branch/Actions lookups were inaccessible, and the configured osxkeychain
-helper was not invoked or changed. No push or authentication was attempted in
-this closure. Local commits and the accepted APK are preserved.
+The user reports pre-existing commits are pushed, Backend CI/Flutter CI passed
+and Android CI failed. The new packaging fix is verified locally but not pushed
+from this session: shell DNS fails and GitHub repository tools are not exposed,
+even though its connection is installed. Remote failed-run logs, current checks,
+PR/issue/branch state and Actions artifact URLs cannot yet be inspected. The
+configured osxkeychain helper is not invoked or changed. The accepted APK and
+local commits are preserved; no merge or branch deletion is attempted without
+verified remote checks and ancestry.

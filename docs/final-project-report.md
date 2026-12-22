@@ -6,7 +6,9 @@ was built, installed and manually tested by the user. The user reports **28/28
 physical checks passed**, including the complete workflow in airplane mode.
 Codex independently inspected the APK file and signature; it did not independently
 perform the phone tests. No feature, dependency or application source was changed
-and no APK was rebuilt during this documentation-only closure.
+and no APK was rebuilt during the accepted-demo closure. A later authorized CI
+continuation changes only packaging verification, its tests/workflow and related
+documentation, as recorded below.
 
 ## Final acceptance and attribution
 
@@ -140,46 +142,72 @@ were generated or submitted as acceptance evidence during closure. Use sample
 records and sanitized UI images only; raw private inspection photos, identifiers,
 activation codes, PINs and exact GPS/company information do not belong in Git.
 
-## GitHub delivery and remaining blocker
+## GitHub CI continuation — 2026-12-23
 
-- Repository: https://github.com/boomadevi-1904/AssetCare.git
-- Branch: feat/complete-assetcare-mvp; no main merge or force push.
-- Closure-start HEAD: 3c4895744e631d76b393b7e05e50978f9fa5c930.
-- Cached upstream: 7e70e2695cd26d3ccbab97a8014dd92a7bfc4bd4; seven local commits
-  ahead at closure start. This cached ref is not a freshly verified remote HEAD.
-- Connectivity probe: `curl --head --max-time 15 --silent --show-error https://github.com`
-  returned `curl: (6) Could not resolve host: github.com`.
-- Read-only public GitHub API/branch/Actions lookups were inaccessible through the
-  available web tool. Remote commit and latest Actions status cannot be verified.
-- Git reports credential helper osxkeychain. That setting was read, not changed;
-  the helper was not invoked and no Keychain/credential files were accessed.
-  GH_TOKEN/GITHUB_TOKEN were not set (presence only checked, no values printed).
-- No push or authentication was attempted during this closure because connectivity
-  failed and the available credential helper conflicts with the no-Keychain rule.
-  This is not a new authentication failure or a successful publication claim.
-- All local implementation and final documentation commits are preserved. Use
-  `git log -1 --oneline` for the final closure commit; the final user-facing report
-  includes its actual hash after committing. No automatic main merge is allowed.
+| Item | Actual result / source |
+| --- | --- |
+| Previously pushed commits | User-reported; cached origin/feature and local HEAD both start at 5eecc32513f38950ec9af704d879d740d965b7ec |
+| Latest observed Backend CI | PASS, user-reported; live run not retrieved |
+| Latest observed Flutter CI | PASS, user-reported; live run not retrieved |
+| Latest observed Android APK CI | FAIL, user-reported; failed logs not retrieved |
+| Confirmed local packaging defect | Entire archive ABI list required to equal ARM64; extra plugin libraries cause rejection |
+| Packaging fix | Requires ARM64 Flutter engine plus advertised ARM64 ABI; accepts other plugin ABIs and records both lists |
+| Focused tests | 10 Python packaging regressions passed |
+| Real APK packaging verification | Passed identity/version/SDK/debug-signature/SHA-256 checks against accepted APK |
+| Accepted source APK preservation | Same byte count, SHA-256 and modification time; not rebuilt |
+| Workflow change | Run packaging regressions before building; all existing Flutter checks retained |
+| Gradle/SDK/AGP/Kotlin changes | None; no new failing Gradle evidence was available |
+| New fix push / live logs / main merge / branch cleanup | Blocked by GitHub access; not performed |
+| Current main SHA / post-merge CI / Actions artifact URL | Not verified / not available |
 
-Existing Actions definitions remain preserved, not newly verified. One known
-optional CI packaging limitation was found by reading `mobile/tool/package_apk.py`:
-it asserts the entire archive has exactly arm64-v8a native code. This valid APK
-also has other-ABI plugin libraries, so that helper would reject it. The helper
-was not run, the accepted APK was verified directly, and no source/workflow change
-was made under documentation-only scope. Future artifact CI must verify/fix that
-packaging assumption separately if it produces the same library layout; a current
-green demo artifact is not claimed. This does not affect the installed APK.
+Repository: https://github.com/boomadevi-1904/AssetCare.git.
+Feature: feat/complete-assetcare-mvp. Target: main. Existing PR: #1 (user-specified).
+Cached main is 9cb055d; it is not an independently refreshed remote main result.
+The cached origin feature ref matches the completed prior closure commit; no
+unpublished-before-continuation claim is made about those user-pushed commits.
 
-Remaining work is external GitHub publication/remote status verification and any
-separately scoped CI packaging adjustment. It is not unfinished demo application
-implementation or physical acceptance. No time estimate is asserted for restoring
-connectivity/authentication under these safety constraints.
+The exact remote failure cause still requires the failed run's logs. The local
+ABI defect is confirmed and fixed; it is not presented as an independently
+observed remote log diagnosis. Local packaging succeeds with the actual accepted
+APK and writes verified metadata/checksum to ignored build/distribution without a
+new app build. That local artifact is not a downloadable GitHub Actions artifact;
+its metadata truthfully records sourceDirty=true for the packaging-time state.
+
+A repo-scoped terminal probe returned
+`curl: (6) Could not resolve host: api.github.com` (HTTP status 000). Public Actions
+API and PR #1 web lookups were inaccessible. The GitHub connection is installed,
+but no repository/Actions tools are callable in this session. Permission metadata
+shows a connection and no recorded scopes; that absence alone is not interpreted
+as proof of denied authorization. The actual blocker is unavailable tool bindings
+plus terminal network resolution. The user was asked to refresh the GitHub
+connection while local fixes continued.
+
+The configured osxkeychain helper was inspected by name only, never invoked or
+changed. GH_TOKEN/GITHUB_TOKEN presence checks found no environment token; no
+values were printed and no Keychain or credential files were read. No GitHub
+push, authentication, merge, issue/PR closure or branch deletion was attempted
+through an unavailable/unsafe route. No force push or history rewrite occurred.
+
+The user explicitly authorizes verified merges into main and safe completed-work
+cleanup in this continuation. This supersedes historical no-main-merge guidance;
+it does not authorize bypassing protection/checks. Actual branch/PR/issue inventory,
+merge conflicts, unresolved work, protection and current checks remain unverified
+until remote access works. Do not close/delete or merge based on cached state.
+
+Remaining sequence once access works: retrieve the failed run/PR/repository state,
+publish the local fix normally, verify all three workflows at that exact SHA,
+fix any evidenced remaining failures, merge verified PR work, check actual main
+and post-merge workflows, close only genuinely resolved issues, remove only proven
+merged branches, and publish real run/artifact links in the report. No successful
+main commit or remote Actions artifact is invented.
 
 ## Closure checks and limitations
 
 Documentation changes are reviewed with Git diff checks and local link checks;
 secret/ignore review excludes APKs, databases/sidecars, captured/private photos,
-keys and local credentials. No code/tests/dependencies/workflows are changed.
+keys and local credentials. Application source/dependencies remain unchanged. The current CI continuation
+updates the packaging utility, ten focused packaging tests and the Android
+workflow's new packaging-test step; existing application/backend tests stay enabled.
 Existing APK checksum, byte count and modification time are checked again after
 closure to confirm preservation. Free storage was approximately 15 GiB at start and 16 GiB at final check;
 no cleanup is needed or performed. No Keychain/security commands, helper changes,
@@ -196,4 +224,5 @@ at [checkpoints/fullstack-report-pre-demo-2026-12-22.md](checkpoints/fullstack-r
 
 **Final scope status: standalone demo software, APK delivery and the supplied
 28-item physical acceptance are complete. Local documentation closure is complete;
-GitHub source publication and current remote CI verification remain blocked.**
+New CI fix publication, current remote CI verification and verified main integration
+remain blocked by session access; earlier commits were pushed by the user.**

@@ -113,13 +113,22 @@ Only add reviewed, sanitized UI screenshots; for example, once a file exists:
 ## Closure and GitHub status
 
 The standalone demo scope is **complete**, including user physical acceptance.
-Current GitHub delivery is **blocked**: the closure environment's connectivity
-probe returned `curl: (6) Could not resolve host: github.com`; public branch/Actions
-lookups were also inaccessible. The configured helper is `osxkeychain`, so it was
-not invoked under the no-Keychain restriction. No helper/settings were changed,
-and no push/authentication was attempted during closure. Local commits are safe;
-remote HEAD and current Actions status remain unverified. This does not block
-installation or offline use of the accepted APK.
+The user reports that the existing commits are pushed and the latest observed
+Backend CI and Flutter CI passed, while Android APK CI failed. Cached local
+origin/feature HEAD matches `5eecc32`, but live remote status is not verified.
+
+The APK packager's documented ABI defect is now fixed and tested locally: it
+requires an ARM64 Flutter engine and accepts additional plugin ABI directories.
+Ten packaging regressions passed, and the accepted APK packaged successfully
+without rebuilding it. The workflow now runs these tests before the Android build.
+New fix commits still need publication and real CI verification.
+
+Current access is **blocked**: terminal DNS cannot resolve `api.github.com`, and
+public Actions/PR lookups are inaccessible. The GitHub connection is installed,
+but repository/Actions tools are not exposed in this session. The existing
+osxkeychain helper was not invoked or changed. Failed-run logs, pull requests,
+issues, branch protection, current checks, merges and post-merge status therefore
+cannot be verified or changed yet. No remote success or artifact URL is invented.
 
 Repository: [boomadevi-1904/AssetCare](https://github.com/boomadevi-1904/AssetCare).
 Branch: `feat/complete-assetcare-mvp`. See the [final report](docs/final-project-report.md)
