@@ -1,0 +1,152 @@
+# AssetCare standalone demo checkpoint
+
+The user explicitly resumed work on 2026-12-22. The previous pause checkpoint is
+preserved at checkpoints/pre-demo-2026-12-22.md. Preserve full-stack mode.
+
+## Phase 1 complete — repository and safety audit
+
+- Branch: feat/complete-assetcare-mvp; HEAD bb8625c; two existing local commits
+  ahead of the recorded remote. Only the original checkpoint was untracked.
+- README, AGENTS, checkpoint, final report, Flutter sources/tests and Android
+  configuration inspected. Existing screens, Provider/Dio and native services
+  are reusable. Standalone startup/auth/business services are missing.
+- Free storage: 23 GiB. No cleanup, device/emulator, Docker or credential access.
+- No tests run yet. Existing final 86-test source requires verification.
+- Actual scope estimates: full-stack implementation 86% (live infrastructure and
+  physical acceptance withheld); standalone demo 15%; APK delivery 25%; GitHub
+  delivery 50%. These are milestone estimates, not physical acceptance.
+- Next: isolated SQLite demo gateway, secure Android local credentials and mode
+  composition, then focused tests/build/docs/Git delivery. Estimated 2–4 hours,
+  subject to build and sandbox/network availability.
+
+## Phases 2–6 implementation candidate (not runtime accepted)
+
+| Phase | Implemented / changed files | Verification | Free disk | Estimate / remaining |
+| --- | --- | --- | --- | --- |
+| 2 SQLite/startup | core/config/app_mode.dart; demo/demo_database.dart; main.dart; isolated secure-store keys and evidence namespace | Static review; fresh/reopen tests added, not run successfully | 22 GiB | Demo 30%; local workflows/tests/build remain; 2–3 h |
+| 3 Authentication | demo/demo_gateway.dart; demo/demo_secrets.dart; auth storage/services/UI | Activation, PIN, lockout/reset/revocation tests authored | 22 GiB | Demo 40%; business workflows/verification remain; 2–3 h |
+| 4 Assets/dashboard | DemoGateway local asset/technician endpoints; dashboard and asset screens | CRUD/QR/authorization/statistics tests authored | 22 GiB | Demo 50%; inspection/review/verification remain; 1.5–3 h |
+| 5 Inspection/review | local-only SyncProvider; form/validation/workflow screens; private photo gateway | Submission/GPS absence/photos/review/history/reopen tests authored | 22 GiB | Demo 60%; notifications/UI/verification remain; 1.5–3 h |
+| 6 Notifications/UI | SQLite transactional notification events; dashboard/profile/settings/local drafts screens | Notification ownership/read/restart tests authored | 22 GiB | Demo delivery 65%; test/build/Git/docs remain; 1–3 h if environment unblocked |
+
+No backend/Firebase/HTTP connectivity or background worker starts in demo mode.
+No fake native success/GPS coordinates are introduced. Full-stack mode remains
+the default; Android demo package gets a .demo suffix to preserve old app data.
+
+## Phase 7 verification in progress / environment restrictions
+
+- Shared SDK launcher failed on sandbox-denied SDK cache writes. An ignored APFS
+  copy-on-write SDK snapshot and Gradle cache snapshot now live under .tooling/.
+  Existing SDK/Gradle caches are unchanged; no tools were upgraded or installed.
+- Flutter can run with per-command XDG_CONFIG_HOME=.tooling/config and analytics
+  suppression. This does not change shell/global settings.
+- Initial analyze ran and found mechanical lint/import issues; fixes in progress.
+- flutter test --no-pub --concurrency=1 test/demo_test.dart could not start because
+  the sandbox denies binding 127.0.0.1:0. Zero assertions ran; not a test pass.
+- Read-only Git remote check with credential helpers and prompting disabled failed
+  DNS resolution for github.com. No credential or Keychain access occurred.
+- GitHub connection suggested for remote source/test/APK artifacts. No connection,
+  source publication, workflow success or APK delivery is claimed yet.
+- Physical phone acceptance remains pending; no phone/emulator/ADB operations.
+
+## Phase 7 local automated verification complete; standard runner blocked
+
+- Final candidate formatting: 83 Dart source/test/tool files, zero changes needed.
+- Flutter analysis: clean after mechanical fixes; final refresh recorded below.
+- Existing 86 tests + 14 demo tests: **100 passed**, zero failed files, using the
+  installed headless Flutter engine with VM service disabled, each file in its own
+  serial process. This avoids needing a test-harness server; it does not change
+  sandbox permissions or macOS security settings.
+- Two additional checks under APP_MODE=demo passed, including whole-app offline
+  startup, Demo Mode banner, ADMIN login and actual SQLite asset dashboard.
+- Final idempotency/foreign-identifier assertions added and the focused 14-test
+  demo suite passed again. Native camera/GPS/scanner/biometrics and Android secure
+  storage remain unverified on hardware. SQLite and photo persistence checks use
+  real temporary databases/files; secure storage is a memory substitute in tests.
+- The standard full-suite flutter test command was attempted with --fail-fast;
+  its loopback socket is denied before any assertions. Do not report it as passed.
+- Modified files: mobile/test/demo_test.dart; demo_startup_test.dart; relevant
+  local services/UI; existing 86-test full-stack coverage is preserved.
+- Disk ~21 GiB. Demo implementation ~90%; overall delivery ~75%. Remaining:
+  unrestricted standard runner, APK build/metadata, Git delivery, phone acceptance.
+  Estimated 30–60 min once host/remote execution is available; currently blocked.
+
+## Phase 8 attempted — APK blocked, no binary delivery yet
+
+- Before build: ~21 GiB free. One ARM64/debug/APP_MODE=demo --no-pub build attempted
+  through the project SDK/cache snapshots with Android Gradle daemon disabled.
+- Gradle failed before compilation in FileLockContentionHandler:
+  java.net.SocketException: Operation not permitted. No repeated APK build.
+- No APK exists. Size/checksum/version/signature/ABI/target SDK cannot be claimed
+  from a binary. Intended package com.assetcare.assetcare.demo, version 0.3.0+3,
+  ARM64, minSdk >=24, debug signing are source configuration only.
+- Android Gradle/manifest edits still require a real successful build. Native
+  Firebase initializer is disabled for the demo package; Dart skips PushService.
+- Updated .github/workflows/android-build.yml to test and build demo mode on the
+  feature branch/PR/manual run, and package a downloadable commit-specific artifact.
+  mobile/tool/package_apk.py verifies actual binary metadata/signature before
+  packaging; no artifact is fabricated when the source APK is absent.
+- Updated README.md, docs/demo-mode.md and docs/final-project-report.md. Historical
+  full-stack report and original pause checkpoint remain under docs/checkpoints/.
+- Storage remains ~21 GiB; no cleanup performed. APK readiness ~35%; delivery ~75%.
+  Remaining build time unknown until local IPC or connected GitHub is available.
+
+## Exact safe resume
+
+1. Read this checkpoint, current Git status/log and final report. Do not recreate
+   the local implementation or repeat passed checks without a new reason.
+2. Obtain a permitted execution environment for standard Flutter/Gradle sockets,
+   or confirm the suggested GitHub connection and use it to deliver source/CI.
+   Do not access Keychain, change credentials or weaken system permissions.
+3. Run the standard serial tests plus demo-defined startup test; build one ARM64
+   debug demo APK; run package_apk.py --mode demo for binary verification.
+4. Provide actual APK path/size/checksum/package/version/min/target SDK/signature;
+   upload/download only through an authorized verified artifact route.
+5. Finish normal feature-branch push if DNS/auth permits; no force push or main
+   merge. Physical phone acceptance remains separate and pending.
+
+## Phase 9 local Git delivery checkpoint
+
+- Reviewed source, Android mode/manifest changes and generated-file ignores.
+- `python3 scripts/check-secrets.py` passed for 244 eligible paths/history without
+  printing values. No real credentials/APKs/databases/photos are staged. Demo
+  administrator credentials are intentionally public and demo-only.
+- New local commits:
+  - 24db598 feat: add isolated SQLite standalone demo workflows
+  - 4af1a84 ci: build and verify standalone ARM64 demo artifacts
+- One normal push of the source/workflow commits to
+  origin/feat/complete-assetcare-mvp failed: Could not resolve host: github.com.
+  Credential lookup and prompting were disabled only for this invocation. No
+  stored authentication, Git credential configuration or Keychain was accessed
+  or modified. No force push, merge or repeated authentication attempt.
+- GitHub connection state was rechecked: not connected. No remote/CI/artifact
+  success is claimed. The final documentation commit follows this failed attempt;
+  all new commits remain local and can be pushed normally when access is restored.
+- Final docs: README, demo-mode guide with credentials/manual checklist, current
+  final report/checkpoint, archived prior reports and clarified AGENTS demo scope.
+- Tests: clean analyze/format; 100 serial headless tests and two demo startup
+  checks passed; final focused 14 tests passed after ownership/idempotency review.
+  Standard runner remains sandbox-blocked. Android workflow YAML and manifest XML
+  parse; Python packaging script syntax compiles and safely refuses absent APK.
+- Available disk: ~21 GiB. No cleanup or system/credential changes. Overall demo
+  delivery estimate ~75%; implementation ~90%, APK delivery ~35%, GitHub ~65%.
+- Remaining: standard test/Gradle execution in a permitted host or connected GitHub,
+  successful APK build/verification/download, normal source push and physical Vivo
+  acceptance. Allow 30–60 minutes after execution access; physical testing remains
+  a separate user step. No source implementation needs to be restarted.
+
+## Phase 10 final handoff — software candidate, delivery blocked
+
+The expected APK location is
+mobile/build/app/outputs/flutter-apk/app-debug.apk, but it does not exist.
+The final response must explicitly state no APK was generated and no size/checksum
+or signature was verified. Do not label the project demo-ready yet.
+
+Demo ADMIN: admin@assetcare.demo / DemoAdmin@123. Technicians are created inside
+ADMIN; they activate with a newly generated local code and choose their own PIN.
+Manual airplane-mode/role-switch/photo/review/restart tests are documented in
+[demo-mode.md](demo-mode.md). Every physical phone check remains pending.
+
+Source and local test work is preserved; no phone/emulator/backend dependency is
+introduced. The blockers are execution sandbox IPC and GitHub connectivity, not
+Keychain, available storage or a missing connected Android device.

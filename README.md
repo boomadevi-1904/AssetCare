@@ -1,18 +1,59 @@
 # AssetCare
 
-**AssetCare — QR-Based Asset Inspection and Maintenance Application** is one
-Flutter application for administrators and field technicians, backed by Express,
-PostgreSQL and private MinIO object storage.
+AssetCare is a green-and-white Flutter application for learning asset inspection.
+Version **0.3.0+3** adds an explicit standalone Android demo while preserving the
+existing full-stack application and backend.
 
-Field inspections need traceable evidence even when a connection fails. AssetCare
-connects immutable QR asset identity, technician/device authentication, private
-photos and real foreground GPS to administrator review and assigned maintenance.
+## Standalone Android demo
 
-Current version: **0.2.0+2, MVP candidate**. Software verification and acceptance
-are separate: see [current final report](docs/final-project-report.md) for actual
-test/build/Git outcomes. The original Docker database/storage currently need
-operator attention; physical Android and real Firebase delivery remain pending.
-Archived MinIO is localhost learning/test-data-only, never production-safe.
+Build with `--dart-define=APP_MODE=demo`. The installed demo uses SQLite and private
+photo storage. It needs no backend, PostgreSQL, MinIO, Docker, Firebase, internet,
+USB or connection to the development Mac. Its package ID is
+`com.assetcare.assetcare.demo`, separate from the original application.
+
+**Demo administrator:** `admin@assetcare.demo` / `DemoAdmin@123`. Create technicians
+inside the app, generate a local activation code and choose a six-digit PIN;
+there is no pre-provisioned technician or default PIN.
+
+Admin/technician onboarding, assets/QR, photo inspections, optional actual GPS,
+local approval/rejection, dashboards, history and persistent in-app notifications
+reuse the existing screens. A Demo Mode banner identifies local data. Server-only
+actions are hidden. Real camera/GPS/scanner/biometrics require phone acceptance.
+
+```sh
+cd mobile
+flutter test --concurrency=1
+flutter test --concurrency=1 --dart-define=APP_MODE=demo test/demo_startup_test.dart
+df -h .
+flutter build apk --debug --target-platform android-arm64 --dart-define=APP_MODE=demo
+python3 tool/package_apk.py --mode demo
+```
+
+**Delivery is currently blocked by host sandbox restrictions:** analysis/format
+are clean and local automated headless checks pass, but Gradle cannot create its
+normal file-lock socket. No new APK exists. Shell access to GitHub also fails DNS.
+Do not use an older full-stack APK as the demo deliverable.
+
+After a successful build, the APK will be
+`mobile/build/app/outputs/flutter-apk/app-debug.apk`. Open its folder with:
+
+```sh
+open /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk
+```
+
+See [demo credentials, architecture, transfer/install instructions and manual phone
+checklist](docs/demo-mode.md), [actual results](docs/final-project-report.md) and
+[resumable checkpoint](docs/implementation-checkpoint.md). Physical Vivo testing
+is pending and does not require a connected phone during development.
+
+## Preserved full-stack mode
+
+Omit APP_MODE (or set `APP_MODE=fullstack`) for the existing Express/PostgreSQL/MinIO
+application, with optional Firebase and foreground synchronization. Its application
+ID and data remain unchanged. Original infrastructure recovery, production release
+signing and Firebase delivery are outside this demo task. The historical full-stack
+report is [preserved here](docs/checkpoints/fullstack-report-pre-demo-2026-12-22.md).
+The following sections describe that retained full-stack setup.
 
 ## Features
 

@@ -128,3 +128,28 @@ blocked checks distinctly. See docs/day1-report.md and docs/security.md.
 - Run Flutter tests serially on this constrained Mac. Check disk before builds.
   scripts/verify-isolated.py uses only a newly created native test cluster; never
   redirect its cleanup to an existing server or data directory.
+
+## Standalone demo continuation (2026-12-22)
+
+- The user explicitly authorized a separate `APP_MODE=demo` learning application.
+  Full-stack invariants above still apply to full-stack mode. Demo uses its own
+  Android application ID, SQLite file, secure keys and evidence namespace.
+- Demo authentication uses Android secure storage for salted local PIN verifiers,
+  activation/device credentials and opaque local sessions. This authorized local
+  model never issues a JWT or changes the full-stack offline-auth policy.
+- Demo must not initialize Firebase, health/readiness checks, connectivity listeners
+  or backend synchronization. Preserve real native integrations; never fabricate
+  coordinates, camera/scanner results or biometric success. Missing GPS may be
+  explicitly accepted only in demo mode.
+- Current company-Mac restrictions: no Keychain/security commands or credential
+  helper changes, sudo, system/global configuration changes, unrelated cleanup,
+  Docker/database repair or global tool installation. Stop any command that raises
+  an authentication/system permission popup. No phone, emulator, ADB reverse or USB
+  debugging is required or permitted for this continuation.
+- Check storage before major builds; warn below 8 GiB and pause storage-intensive
+  operations below 5 GiB. Read docs/implementation-checkpoint.md and demo-mode.md
+  before resuming. Do not repeat a build blocked by unchanged sandbox restrictions.
+- The current sandbox denies local sockets needed by Gradle and standard flutter
+  test. Headless tests with VM service disabled provide separate local evidence;
+  do not claim a standard-runner pass, APK success or physical acceptance until
+  verified. Only normal feature-branch pushes are authorized; never merge main.
