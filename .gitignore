@@ -85,3 +85,6 @@ tmp/
 *.hprof
 /backend/audit.json
 /inspection-evidence/
+
+# Project-local tooling snapshots; never commit SDKs or build caches.
+/.tooling/

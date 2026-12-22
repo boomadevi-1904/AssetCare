@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 class ApiFailure implements Exception {
@@ -45,6 +47,17 @@ class ApiGateway {
     } catch (_) {
       throw const ApiFailure('The server returned an unexpected response.');
     }
+  }
+
+  Future<Uint8List> readPhoto(String path) async {
+    final response = await dio.get<List<int>>(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw const ApiFailure('Photo unavailable.');
+    }
+    return Uint8List.fromList(response.data!);
   }
 
   ApiFailure _failure(int? status, [Object? data]) {

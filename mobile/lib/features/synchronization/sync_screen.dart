@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -28,8 +30,10 @@ class _SyncScreenState extends State<SyncScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Discard local inspection?'),
-        content: const Text(
-          'This deletes this local record and its private photos. Unsynchronized work cannot be recovered. Server-confirmed inspections remain on the server.',
+        content: Text(
+          AppMode.demo
+              ? 'This removes this incomplete draft and its private photos. Submitted inspections are preserved.'
+              : 'This deletes this local record and its private photos. Unsynchronized work cannot be recovered. Server-confirmed inspections remain on the server.',
         ),
         actions: [
           TextButton(
@@ -76,34 +80,46 @@ class _SyncScreenState extends State<SyncScreen> {
               ].contains(r.state)),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Synchronization center')),
+      appBar: AppBar(
+        title: Text(
+          AppMode.demo
+              ? 'Local drafts and submissions'
+              : 'Synchronization center',
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            sync.online
+            AppMode.demo
+                ? 'Demo records remain on this device'
+                : sync.online
                 ? 'Backend reachable at last check'
                 : 'Offline or backend unavailable',
           ),
-          Text(
-            'Pending: ${sync.pending} · Failed: ${sync.failed}\nLast successful sync: ${sync.lastSuccess?.toLocal() ?? 'Never'}',
-          ),
+          if (!AppMode.demo)
+            Text(
+              'Pending: ${sync.pending} · Failed: ${sync.failed}\nLast successful sync: ${sync.lastSuccess?.toLocal() ?? 'Never'}',
+            ),
           if (!sync.store.persistent)
             const Text(
               'Chrome data is memory-only. Use Android for persistent offline work.',
             ),
-          const Text(
-            'Logout and revocation retain queued work privately for its owner. Sign in as the same owner to recover it. Uncertain submissions must be reconciled before deletion.',
+          Text(
+            AppMode.demo
+                ? 'Local drafts and submitted evidence survive logout. Submitted demo photos are retained for admin review.'
+                : 'Logout and revocation retain queued work privately for its owner. Sign in as the same owner to recover it. Uncertain submissions must be reconciled before deletion.',
           ),
-          SwitchListTile(
-            title: const Text('Automatic foreground synchronization'),
-            value: sync.autoSync,
-            onChanged: sync.running ? null : sync.setAutoSync,
-          ),
+          if (!AppMode.demo)
+            SwitchListTile(
+              title: const Text('Automatic foreground synchronization'),
+              value: sync.autoSync,
+              onChanged: sync.running ? null : sync.setAutoSync,
+            ),
           FilledButton.icon(
             onPressed: sync.running ? null : sync.sync,
             icon: const Icon(Icons.sync),
-            label: const Text('Sync Now'),
+            label: Text(AppMode.demo ? 'Retry local submissions' : 'Sync Now'),
           ),
           if (sync.running) const LinearProgressIndicator(),
           if (sync.message != null) Text(sync.message!),
@@ -134,7 +150,11 @@ class _SyncScreenState extends State<SyncScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
-                      '${syncLabel(r.state)}\n${r.updatedAt.toLocal()}\nPhotos: ${r.photos.length} · Attempts: ${r.attempts}',
+                      '${AppMode.demo && r.state == SyncState.actionRequired
+                          ? 'Local submission requires attention'
+                          : AppMode.demo && r.state == SyncState.queued
+                          ? 'Waiting for local submission'
+                          : syncLabel(r.state)}\n${r.updatedAt.toLocal()}\nPhotos: ${r.photos.length} · Attempts: ${r.attempts}',
                     ),
                     if (r.error != null) Text(r.error!),
                     Text(
@@ -176,7 +196,9 @@ class _SyncScreenState extends State<SyncScreen> {
                                 : () => sync.retry(r),
                             child: const Text('Retry / reconcile'),
                           ),
-                        if (!r.uncertain && r.state != SyncState.syncing)
+                        if (!r.uncertain &&
+                            r.state != SyncState.syncing &&
+                            (!AppMode.demo || r.state != SyncState.synced))
                           TextButton(
                             onPressed: sync.running ? null : () => _discard(r),
                             child: const Text('Discard local copy'),

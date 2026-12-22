@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:crypto/crypto.dart';
@@ -122,7 +124,11 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
   });
   Future<void> _review() async {
     _update();
-    final errors = validateInspection(record.payload, record.photos.length);
+    final errors = validateInspection(
+      record.payload,
+      record.photos.length,
+      allowUnavailableLocation: AppMode.demo,
+    );
     if (errors.isNotEmpty) {
       setState(() => error = errors.join('\n'));
       return;
@@ -248,6 +254,10 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
               onPressed: busy || !record.editable ? null : _importPhoto,
               child: const Text('Use prepared / recovered photo'),
             ),
+          if (AppMode.demo && record.payload['latitude'] == null)
+            const Text(
+              'GPS unavailable / not captured. You may submit this demo inspection without a location.',
+            ),
           Text(
             'GPS: ${record.payload['latitude'] ?? 'Not captured'}, ${record.payload['longitude'] ?? 'Not captured'}\nAccuracy: ${record.payload['locationAccuracy'] ?? '—'} m\nCaptured: ${record.payload['locationCapturedAt'] ?? '—'}',
           ),
@@ -302,7 +312,7 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
     final sync = context.read<SyncProvider>();
     try {
       await sync.save(widget.record, queue: true, synchronize: false);
-      if (online) await sync.sync();
+      if (online && !AppMode.demo) await sync.sync();
       final saved = (await sync.store.records()).firstWhere(
         (r) => r.id == widget.record.id,
       );
@@ -316,7 +326,9 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
       final resultMessage = saved.state == SyncState.synced
           ? 'Submitted successfully.'
           : saved.state == SyncState.actionRequired
-          ? 'Saved offline. Synchronization requires attention.'
+          ? AppMode.demo
+                ? 'Saved locally. ${saved.error ?? 'Submission requires attention.'}'
+                : 'Saved offline. Synchronization requires attention.'
           : 'Saved offline. Waiting for synchronization.';
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -351,10 +363,12 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
             'Technician: ${user.name}\nEmployee: ${user.employeeId ?? '—'}\nCondition: ${r.payload['condition']}\nMaintenance: ${r.payload['maintenanceRequired'] == true ? 'Yes' : 'No'}\nRemarks: ${r.payload['remarks']}',
           ),
           Text(
-            'GPS: ${r.payload['latitude']}, ${r.payload['longitude']}\nAccuracy: ${r.payload['locationAccuracy']} m\nLocation captured: ${r.payload['locationCapturedAt']}\nInspected: ${r.payload['inspectedAt']}',
+            'GPS: ${r.payload['latitude'] ?? 'Unavailable'}, ${r.payload['longitude'] ?? 'Unavailable'}\nAccuracy: ${r.payload['locationAccuracy']} m\nLocation captured: ${r.payload['locationCapturedAt']}\nInspected: ${r.payload['inspectedAt']}',
           ),
           Text(
-            sync.online
+            AppMode.demo
+                ? 'Stored locally on this device'
+                : sync.online
                 ? 'Backend reachable at last check'
                 : 'Offline or backend not yet verified',
           ),
@@ -368,8 +382,10 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
                     )
                   : const Text('Photo unavailable'),
             ),
-          const Text(
-            'Submission keeps one identifier across retries. Server review is separate from device synchronization.',
+          Text(
+            AppMode.demo
+                ? 'Submission and admin review are saved locally. Photos remain in application-private storage.'
+                : 'Submission keeps one identifier across retries. Server review is separate from device synchronization.',
           ),
           if (message != null) Text(message!),
           if (busy) const LinearProgressIndicator(),
@@ -377,10 +393,11 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
             onPressed: busy ? null : () => Navigator.pop(context),
             child: const Text('Edit Inspection'),
           ),
-          OutlinedButton(
-            onPressed: busy ? null : () => _submit(false),
-            child: const Text('Save Offline'),
-          ),
+          if (!AppMode.demo)
+            OutlinedButton(
+              onPressed: busy ? null : () => _submit(false),
+              child: const Text('Save Offline'),
+            ),
           FilledButton(
             onPressed: busy ? null : () => _submit(true),
             child: const Text('Submit Inspection'),

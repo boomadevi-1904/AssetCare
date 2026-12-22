@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -50,7 +52,7 @@ class _DashboardShellState extends State<DashboardShell>
   }
 
   Future<void> _resumePush() async {
-    if (!PushService.instance.available) return;
+    if (AppMode.demo || !PushService.instance.available) return;
     final auth = context.read<AuthProvider>(),
         store = context.read<SyncProvider>().store;
     final owner = auth.user?.id, generation = auth.generation;
@@ -80,7 +82,7 @@ class _DashboardShellState extends State<DashboardShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       final sync = context.read<SyncProvider>();
-      if (sync.autoSync) sync.sync();
+      if (!AppMode.demo && sync.autoSync) sync.sync();
     }
   }
 
@@ -190,7 +192,11 @@ class _DashboardShellState extends State<DashboardShell>
           const SizedBox(height: 24),
           OutlinedButton(
             onPressed: () => _open(const SyncScreen()),
-            child: const Text('Continue Draft / Sync Now'),
+            child: Text(
+              AppMode.demo
+                  ? 'Continue local draft'
+                  : 'Continue Draft / Sync Now',
+            ),
           ),
         ],
         const BusinessOverview(),
@@ -219,14 +225,15 @@ class _DashboardShellState extends State<DashboardShell>
                 user.isAdmin ? 'Review Inspections' : 'Inspection History',
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  _open(const RecordsScreen(kind: RecordKind.maintenance)),
-              icon: const Icon(Icons.build_outlined),
-              label: Text(
-                user.isAdmin ? 'Maintenance' : 'Assigned Maintenance',
+            if (!AppMode.demo)
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _open(const RecordsScreen(kind: RecordKind.maintenance)),
+                icon: const Icon(Icons.build_outlined),
+                label: Text(
+                  user.isAdmin ? 'Maintenance' : 'Assigned Maintenance',
+                ),
               ),
-            ),
             OutlinedButton.icon(
               onPressed: () =>
                   _open(const RecordsScreen(kind: RecordKind.notifications)),

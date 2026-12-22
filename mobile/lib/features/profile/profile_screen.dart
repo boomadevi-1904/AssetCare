@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -37,17 +39,20 @@ class ProfileScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           title: Text('Application version'),
-          subtitle: Text('0.2.0+2'),
+          subtitle: Text('0.3.0+3'),
         ),
-        ListTile(
-          title: const Text('Development diagnostics'),
-          subtitle: const Text('API, database and storage status'),
-          leading: const Icon(Icons.monitor_heart_outlined),
-          onTap: openDiagnostics,
-        ),
+        if (!AppMode.demo)
+          ListTile(
+            title: const Text('Development diagnostics'),
+            subtitle: const Text('API, database and storage status'),
+            leading: const Icon(Icons.monitor_heart_outlined),
+            onTap: openDiagnostics,
+          ),
         if (!user.isAdmin) ...[
           ListTile(
-            title: const Text('Synchronization center'),
+            title: Text(
+              AppMode.demo ? 'Local drafts' : 'Synchronization center',
+            ),
             onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute(builder: (_) => const SyncScreen()),
@@ -79,7 +84,11 @@ class ProfileScreen extends StatelessWidget {
                 builder: (ctx) => AlertDialog(
                   title: const Text('Deregister Device?'),
                   content: const Text(
-                    'Server access will be revoked. A new ADMIN code and PIN setup will be required.',
+                    AppMode.demo
+                        ? 'Local registration will be revoked. A new ADMIN code and PIN setup will be required.'
+                        : AppMode.demo
+                        ? 'Local registration will be revoked. A new ADMIN code and PIN setup will be required.'
+                        : 'Server access will be revoked. A new ADMIN code and PIN setup will be required.',
                   ),
                   actions: [
                     TextButton(
@@ -114,7 +123,9 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const Text(
-          'Logout requests server session revocation and removes the session token. Technician device registration and owner-isolated pending inspections are preserved.',
+          AppMode.demo
+              ? 'Logout preserves demo records, photos and technician registration on this device.'
+              : 'Logout requests server session revocation and removes the session token. Technician device registration and owner-isolated pending inspections are preserved.',
         ),
       ],
     );

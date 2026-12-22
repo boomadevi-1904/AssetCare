@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -71,13 +73,15 @@ class _BusinessOverviewState extends State<BusinessOverview> {
       children: [
         const SizedBox(height: 20),
         Text(
-          auth.offlineMode
+          AppMode.demo
+              ? 'Demo Mode · stored on this device'
+              : auth.offlineMode
               ? 'Offline session · biometrics unlocked'
               : sync.online
               ? 'Backend reachable at last check'
               : 'Backend reachability not confirmed',
         ),
-        if (!auth.user!.isAdmin)
+        if (!AppMode.demo && !auth.user!.isAdmin)
           Text(
             'Pending synchronization: ${sync.pending} · Failed: ${sync.failed}',
           ),
@@ -102,7 +106,10 @@ class _BusinessOverviewState extends State<BusinessOverview> {
                 )
                 .toList(),
           ),
-          for (final key in ['conditions', 'reviews', 'maintenance'])
+          for (final key
+              in (AppMode.demo
+                  ? ['conditions', 'reviews']
+                  : ['conditions', 'reviews', 'maintenance']))
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

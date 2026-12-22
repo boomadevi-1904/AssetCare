@@ -18,6 +18,7 @@ class SyncProvider extends ChangeNotifier {
     required this.files,
     required this.authorized,
     this.listenConnectivity = true,
+    this.localOnly = false,
     this.clock = DateTime.now,
     Random? random,
   }) : random = random ?? Random();
@@ -25,7 +26,7 @@ class SyncProvider extends ChangeNotifier {
   final InspectionTransport transport;
   final EvidenceFiles files;
   final bool Function() authorized;
-  final bool listenConnectivity;
+  final bool listenConnectivity, localOnly;
   final DateTime Function() clock;
   final Random random;
   List<LocalInspection> records = [];
@@ -59,7 +60,9 @@ class SyncProvider extends ChangeNotifier {
       for (final record in records.where((r) => r.state == SyncState.syncing)) {
         record.state = SyncState.retryableFailure;
         record.uncertain = true;
-        record.error = 'Interrupted submission; checking server before retry.';
+        record.error = localOnly
+            ? 'Interrupted local submission; checking SQLite before retry.'
+            : 'Interrupted submission; checking server before retry.';
         record.nextAttempt = null;
         await store.put(record);
       }
@@ -71,13 +74,18 @@ class SyncProvider extends ChangeNotifier {
         autoSync = metadata.first['autoSync'] != false;
       }
       if (_disposed) return;
-      if (listenConnectivity) {
+      if (listenConnectivity && !localOnly) {
         _connectivity = Connectivity().onConnectivityChanged.listen((_) {
           if (autoSync) unawaited(sync());
         });
       }
       _changed();
-      if (autoSync) await sync();
+      if (localOnly) {
+        autoSync = false;
+        await sync();
+      } else if (autoSync) {
+        await sync();
+      }
     } catch (_) {
       message = 'Private local storage could not be opened. Retry before capturing more work.';
       _changed();
@@ -90,6 +98,7 @@ class SyncProvider extends ChangeNotifier {
   }
 
   Future<void> setAutoSync(bool value) async {
+    if (localOnly) return;
     autoSync = value;
     await store.cache('sync', 'settings', {
       'autoSync': autoSync,
@@ -114,7 +123,11 @@ class SyncProvider extends ChangeNotifier {
       throw StateError('Queued or uncertain evidence cannot be edited.');
     }
     if (queue) {
-      final errors = validateInspection(record.payload, record.photos.length);
+      final errors = validateInspection(
+        record.payload,
+        record.photos.length,
+        allowUnavailableLocation: localOnly,
+      );
       if (errors.isNotEmpty) throw StateError(errors.join('\n'));
     }
     record.state = queue ? SyncState.queued : SyncState.draft;
@@ -125,10 +138,14 @@ class SyncProvider extends ChangeNotifier {
         ? 'Saved offline. Waiting for synchronization.'
         : 'Saved as draft.';
     _changed();
-    if (queue && autoSync && synchronize) unawaited(sync());
+    if (queue && localOnly) await sync();
+    if (queue && !localOnly && autoSync && synchronize) unawaited(sync());
   }
 
   Future<void> discard(LocalInspection record) async {
+    if (localOnly && record.state == SyncState.synced) {
+      throw StateError('Submitted demo evidence must be preserved.');
+    }
     if (!_current ||
         record.ownerId != store.ownerId ||
         record.uncertain ||
@@ -155,11 +172,53 @@ class SyncProvider extends ChangeNotifier {
 
   Future<void> sync() {
     if (_worker != null) return _worker!;
-    final work = _run();
+    final work = localOnly ? _commitLocal() : _run();
     _worker = work;
     return work.whenComplete(() {
       _worker = null;
     });
+  }
+
+  Future<void> _commitLocal() async {
+    if (!_current) return;
+    running = true;
+    _changed();
+    try {
+      for (final row in await store.records()) {
+        if (!_current) break;
+        if ([SyncState.draft, SyncState.synced].contains(row.state)) continue;
+        try {
+          var saved = await transport.reconcile(row.id);
+          if (saved == null) {
+            final photos = <Uint8List>[];
+            for (var i = 0; i < row.photos.length; i++) {
+              final bytes = await files.read(row.id, row.photos[i]);
+              if (row.photoChecksums.length != row.photos.length ||
+                  sha256.convert(bytes).toString() != row.photoChecksums[i]) {
+                throw StateError('Photo checksum mismatch.');
+              }
+              photos.add(bytes);
+            }
+            if (!_current) break;
+            saved = await transport.submit(row, photos);
+          }
+          row.server = saved;
+          row.state = SyncState.synced;
+          row.uncertain = false;
+          row.error = null;
+          await store.cache('inspections', row.id, saved);
+          message = 'Submitted locally. Awaiting admin review.';
+        } catch (error) {
+          row.state = SyncState.actionRequired;
+          row.error = error is ApiFailure ? error.message : 'Local submission failed. Evidence is retained; retry after checking storage.';
+          message = row.error;
+        }
+        await store.put(row);
+      }
+    } finally {
+      running = false;
+      if (!_disposed) await refresh();
+    }
   }
 
   Future<void> _run() async {

@@ -1,4 +1,8 @@
-List<String> validateInspection(Map<String, dynamic> data, int photoCount) {
+List<String> validateInspection(
+  Map<String, dynamic> data,
+  int photoCount, {
+  bool allowUnavailableLocation = false,
+}) {
   final errors = <String>[];
   if (data['assetId'] is! String || (data['assetId'] as String).isEmpty) {
     errors.add('Select an asset.');
@@ -22,12 +26,24 @@ List<String> validateInspection(Map<String, dynamic> data, int photoCount) {
   }
   bool validNumber(Object? value, double min, double max) =>
       value is num && value.isFinite && value >= min && value <= max;
-  if (!validNumber(data['latitude'], -90, 90) ||
-      !validNumber(data['longitude'], -180, 180) ||
-      !validNumber(data['locationAccuracy'], 0, 100000)) {
+  final missingLocation = [
+    'latitude',
+    'longitude',
+    'locationAccuracy',
+    'locationCapturedAt',
+  ].every((k) => data[k] == null);
+  if (!(allowUnavailableLocation && missingLocation) &&
+      (!validNumber(data['latitude'], -90, 90) ||
+          !validNumber(data['longitude'], -180, 180) ||
+          !validNumber(data['locationAccuracy'], 0, 100000))) {
     errors.add('Capture a real GPS fix with valid accuracy.');
   }
   for (final field in ['locationCapturedAt', 'inspectedAt']) {
+    if (field == 'locationCapturedAt' &&
+        allowUnavailableLocation &&
+        missingLocation) {
+      continue;
+    }
     final time = DateTime.tryParse(data[field] as String? ?? '');
     if (time == null ||
         time.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {

@@ -7,20 +7,23 @@ import '../database/local_record.dart';
 
 // A separate tree from transient preparation: Day 3 cleanup cannot erase queued evidence.
 class EvidenceFiles {
-  EvidenceFiles(this.ownerId, {this.directory});
+  EvidenceFiles(this.ownerId, {this.directory, this.namespace = 'inspections'});
   final String ownerId;
+  final String namespace;
   final Future<Directory> Function()? directory;
   static final _uuid = RegExp(
     r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
   );
   Future<Directory> _folder(String id) async {
-    if (!_uuid.hasMatch(ownerId) || !_uuid.hasMatch(id)) {
+    if (!const {'inspections', 'demo-inspections'}.contains(namespace) ||
+        !_uuid.hasMatch(ownerId) ||
+        !_uuid.hasMatch(id)) {
       throw const FileSystemException('Invalid evidence owner.');
     }
     final base = await (directory ?? getApplicationSupportDirectory)();
     await base.create(recursive: true);
     var current = Directory(await base.resolveSymbolicLinks());
-    for (final part in ['inspections', ownerId, id]) {
+    for (final part in [namespace, ownerId, id]) {
       current = Directory('${current.path}/$part');
       final type = await FileSystemEntity.type(
         current.path,

@@ -1,6 +1,7 @@
+import '../../core/config/app_mode.dart';
+
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -262,7 +263,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     MaterialPageRoute(builder: (_) => const SyncScreen()),
                   ),
                   icon: const Icon(Icons.sync),
-                  label: const Text('Waiting / failed synchronization'),
+                  label: Text(
+                    AppMode.demo
+                        ? 'Local drafts'
+                        : 'Waiting / failed synchronization',
+                  ),
                 ),
             ],
             if (widget.kind == RecordKind.maintenance)
@@ -478,7 +483,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             ),
             if (widget.kind == RecordKind.inspections) ...[
               Text(
-                'Technician: ${(r['technician'] as Map?)?['name']}\nCondition: ${r['condition']}\nMaintenance required: ${r['maintenanceRequired']}\nRemarks: ${r['remarks']}\nGPS: ${r['latitude']}, ${r['longitude']}\nAccuracy: ${r['locationAccuracy'] ?? 'Legacy record: unavailable'} m\nLocation captured: ${r['locationCapturedAt'] ?? 'Unavailable'}\nInspected: ${r['inspectedAt']}\nSubmitted: ${r['submittedAt']}\nReviewer: ${(r['reviewer'] as Map?)?['name'] ?? 'Pending'}\nReview remarks: ${r['reviewRemarks'] ?? '—'}\nReviewed: ${r['reviewedAt'] ?? '—'}',
+                'Technician: ${(r['technician'] as Map?)?['name']}\nCondition: ${r['condition']}\nMaintenance required: ${r['maintenanceRequired']}\nRemarks: ${r['remarks']}\nGPS: ${r['latitude'] ?? 'Unavailable'}, ${r['longitude'] ?? 'Unavailable'}\nAccuracy: ${r['locationAccuracy'] ?? 'Legacy record: unavailable'} m\nLocation captured: ${r['locationCapturedAt'] ?? 'Unavailable'}\nInspected: ${r['inspectedAt']}\nSubmitted: ${r['submittedAt']}\nReviewer: ${(r['reviewer'] as Map?)?['name'] ?? 'Pending'}\nReview remarks: ${r['reviewRemarks'] ?? '—'}\nReviewed: ${r['reviewedAt'] ?? '—'}',
               ),
               if (r['_fromCache'] == true)
                 const Text(
@@ -502,7 +507,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                   child: const Text('Reject inspection'),
                 ),
               ],
-              if (admin && r['maintenanceRequired'] == true)
+              if (!AppMode.demo && admin && r['maintenanceRequired'] == true)
                 OutlinedButton(
                   onPressed: !canChange
                       ? null
@@ -569,16 +574,8 @@ class AuthorizedPhoto extends StatefulWidget {
 
 class _AuthorizedPhotoState extends State<AuthorizedPhoto> {
   late Future<Uint8List> bytes;
-  Future<Uint8List> _read() async {
-    final response = await context.read<ApiGateway>().dio.get<List<int>>(
-      widget.path,
-      options: Options(responseType: ResponseType.bytes),
-    );
-    if (response.statusCode != 200 || response.data == null) {
-      throw const ApiFailure('Photo unavailable.');
-    }
-    return Uint8List.fromList(response.data!);
-  }
+  Future<Uint8List> _read() =>
+      context.read<ApiGateway>().readPhoto(widget.path);
 
   @override
   void initState() {
@@ -631,8 +628,10 @@ class _RemarksDialogState extends State<_RemarksDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'The server records your identity and validates the current state.',
+          Text(
+            AppMode.demo
+                ? 'Your local account and review decision will be saved on this device.'
+                : 'The server records your identity and validates the current state.',
           ),
           TextField(
             controller: remarks,

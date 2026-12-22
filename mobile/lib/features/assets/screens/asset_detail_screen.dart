@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -238,18 +240,19 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                         ),
                         child: const Text('View asset inspections'),
                       ),
-                      TextButton(
-                        onPressed: () => Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => RecordsScreen(
-                              kind: RecordKind.maintenance,
-                              assetId: asset.id,
+                      if (!AppMode.demo)
+                        TextButton(
+                          onPressed: () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => RecordsScreen(
+                                kind: RecordKind.maintenance,
+                                assetId: asset.id,
+                              ),
                             ),
                           ),
+                          child: const Text('View asset maintenance'),
                         ),
-                        child: const Text('View asset maintenance'),
-                      ),
                     ],
                     const SizedBox(height: 8),
                     SelectableText(

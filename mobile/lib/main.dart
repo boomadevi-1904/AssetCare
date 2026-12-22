@@ -1,5 +1,11 @@
 import 'dart:async';
 
+import 'core/config/app_mode.dart';
+import 'core/database/local_store_io.dart' show SqliteInspectionStore;
+import 'demo/demo_database.dart';
+import 'demo/demo_gateway.dart';
+import 'demo/demo_secrets.dart';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -34,19 +40,48 @@ void _noAction() {}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await PushService.instance.initialize();
-  runApp(const AssetCareApp());
+  if (!AppMode.demo) await PushService.instance.initialize();
+  if (AppMode.demo) {
+    try {
+      final database = await DemoDatabase.open();
+      runApp(AssetCareApp(demoDatabase: database));
+    } catch (_) {
+      runApp(
+        MaterialApp(
+          theme: createAppTheme(),
+          home: const Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Demo storage could not be opened. Close and reopen AssetCare. Preserve application data.',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+  } else {
+    runApp(const AssetCareApp());
+  }
 }
 
 class AssetCareApp extends StatefulWidget {
   const AssetCareApp({
     super.key,
     this.healthApi,
+    this.demoDatabase,
+    this.apiGateway,
     this.authProvider,
     this.assetsApi,
     this.diagnosticsOnly = false,
   });
   final HealthApi? healthApi;
+  final DemoDatabase? demoDatabase;
+  final ApiGateway? apiGateway;
   final AuthProvider? authProvider;
   final AssetsApi? assetsApi;
   final bool diagnosticsOnly;
@@ -58,6 +93,7 @@ class AssetCareApp extends StatefulWidget {
 class _AssetCareAppState extends State<AssetCareApp>
     with WidgetsBindingObserver {
   late final Dio _dio;
+  late final ApiGateway _gateway;
   late final AuthProvider _auth;
   late final AssetsApi _assets;
   String? _protectedIdentity;
@@ -69,14 +105,48 @@ class _AssetCareAppState extends State<AssetCareApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (widget.diagnosticsOnly) return;
-    _dio = createApiClient();
-    final gateway = ApiGateway(_dio);
+    _dio = AppMode.demo ? Dio() : createApiClient();
+    if (AppMode.demo) {
+      // Defensive guard: an accidentally introduced direct request cannot go online.
+      _dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            handler.reject(
+              DioException(
+                requestOptions: request,
+                message: 'Network access is disabled in Demo Mode.',
+              ),
+            );
+          },
+        ),
+      );
+    }
+    final tokenStore =
+        widget.authProvider?.store ??
+        (AppMode.demo
+            ? SecureTokenStore(key: 'assetcare.demo.session_token')
+            : createTokenStore());
+    final gateway = _gateway =
+        widget.apiGateway ??
+        (AppMode.demo
+            ? DemoGateway(
+                _dio,
+                widget.demoDatabase!,
+                AndroidDemoSecrets(),
+                tokenStore.read,
+              )
+            : ApiGateway(_dio));
     _auth =
         widget.authProvider ??
         AuthProvider(
           DioAuthApi(gateway),
-          createTokenStore(),
-          registrationStore: createRegistrationStore(),
+          tokenStore,
+          registrationStore: AppMode.demo
+              ? RegistrationStore(
+                  persistent: true,
+                  key: 'assetcare.demo.registered_device',
+                )
+              : createRegistrationStore(),
           clearUserData: (owner) async {
             await DraftStorage().cleanupOwner(owner);
             await CameraService(PermissionService(), ownerId: owner).complete();
@@ -85,7 +155,9 @@ class _AssetCareAppState extends State<AssetCareApp>
     _auth.addListener(_clearProtectedImages);
     _clearProtectedImages();
     _assets = widget.assetsApi ?? DioAssetsApi(gateway);
-    _dio.interceptors.add(AuthInterceptor(_auth, _dio.options.baseUrl));
+    if (!AppMode.demo) {
+      _dio.interceptors.add(AuthInterceptor(_auth, _dio.options.baseUrl));
+    }
     if (_auth.status == AuthStatus.restoring) unawaited(_auth.restoreSession());
   }
 
@@ -109,7 +181,7 @@ class _AssetCareAppState extends State<AssetCareApp>
       PaintingBinding.instance.imageCache.clearLiveImages();
       _localStore = null;
       _localOwner = null;
-      if (_auth.status != AuthStatus.locked) {
+      if (!AppMode.demo && _auth.status != AuthStatus.locked) {
         unawaited(PushService.instance.endSession());
       }
     }
@@ -219,6 +291,30 @@ class _AssetCareAppState extends State<AssetCareApp>
             title: 'AssetCare',
             debugShowCheckedModeBanner: false,
             theme: createAppTheme(),
+            builder: AppMode.demo
+                ? (context, child) => Column(
+                    children: [
+                      Material(
+                        color: const Color(0xFF166534),
+                        child: SafeArea(
+                          bottom: false,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                'Demo Mode · Offline local data',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(child: child!),
+                    ],
+                  )
+                : null,
             home: _home(auth),
           );
           if (auth.user != null) {
@@ -227,7 +323,12 @@ class _AssetCareAppState extends State<AssetCareApp>
             if (_localOwner != cacheIdentity || _localStore == null) {
               _localOwner = cacheIdentity;
               _localStore = RoleScopedInspectionStore(
-                createInspectionStore(owner),
+                AppMode.demo
+                    ? SqliteInspectionStore(
+                        owner,
+                        database: () async => widget.demoDatabase!.db,
+                      )
+                    : createInspectionStore(owner),
                 auth.user!.roleLabel,
               );
             }
@@ -236,7 +337,7 @@ class _AssetCareAppState extends State<AssetCareApp>
             app = ChangeNotifierProvider(
               key: ValueKey(identity),
               create: (_) => AssetsProvider(
-                auth.user!.isAdmin || widget.assetsApi != null
+                auth.user!.isAdmin || widget.assetsApi != null || AppMode.demo
                     ? _assets
                     : CachedAssetsApi(_assets, store),
                 isAdmin: auth.user!.isAdmin,
@@ -247,8 +348,15 @@ class _AssetCareAppState extends State<AssetCareApp>
               key: ValueKey('sync-$identity'),
               create: (_) => SyncProvider(
                 store: store,
-                transport: DioInspectionTransport(ApiGateway(_dio)),
-                files: EvidenceFiles(owner),
+                transport: AppMode.demo
+                    ? DemoInspectionTransport(_gateway as DemoGateway)
+                    : DioInspectionTransport(_gateway),
+                localOnly: AppMode.demo,
+                listenConnectivity: !AppMode.demo,
+                files: EvidenceFiles(
+                  owner,
+                  namespace: AppMode.demo ? 'demo-inspections' : 'inspections',
+                ),
                 authorized: () =>
                     _auth.user?.id == owner &&
                     _auth.generation == generation &&
@@ -264,10 +372,7 @@ class _AssetCareAppState extends State<AssetCareApp>
               child: app,
             );
           }
-          return Provider<ApiGateway>.value(
-            value: ApiGateway(_dio),
-            child: app,
-          );
+          return Provider<ApiGateway>.value(value: _gateway, child: app);
         },
       ),
     );

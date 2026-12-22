@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val isDemo = (project.findProperty("dart-defines") as? String).orEmpty().split(",")
+    .filter { it.isNotEmpty() }
+    .map { String(java.util.Base64.getDecoder().decode(it)) }
+    .contains("APP_MODE=demo")
+
 android {
     namespace = "com.assetcare.assetcare"
     compileSdk = maxOf(37, flutter.compileSdkVersion)
@@ -17,7 +22,9 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.assetcare.assetcare"
+        applicationId = if (isDemo) "com.assetcare.assetcare.demo" else "com.assetcare.assetcare"
+        manifestPlaceholders["assetcareAppLabel"] = if (isDemo) "AssetCare Demo" else "AssetCare"
+        manifestPlaceholders["assetcareFirebaseEnabled"] = (!isDemo).toString()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(24, flutter.minSdkVersion)
@@ -43,7 +50,7 @@ dependencies {
 }
 
 // Optional legitimate local Firebase configuration; non-Firebase builds need none.
-if (file("google-services.json").exists()) {
+if (!isDemo && file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 

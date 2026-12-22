@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -231,8 +233,12 @@ class AuthProvider extends ChangeNotifier {
     _removalOwner ??= user?.id ?? registration?['userId'] as String?;
     if (!_pendingRemoval) {
       _removalReason = confirmed
-          ? 'Device access was revoked or disabled by the server. Ask ADMIN for a new activation code.'
-          : 'Registration removed from this app. Server device revocation was not confirmed. Contact ADMIN to revoke it and issue a new activation code.';
+          ? (AppMode.demo
+                ? 'Local device access changed. Ask ADMIN for a new activation code.'
+                : 'Device access was revoked or disabled by the server. Ask ADMIN for a new activation code.')
+          : (AppMode.demo
+                ? 'Registration removed from this demo app. Ask ADMIN for a new activation code.'
+                : 'Registration removed from this app. Server device revocation was not confirmed. Contact ADMIN to revoke it and issue a new activation code.');
     }
     final operation = ++_generation;
     _expiry?.cancel();
