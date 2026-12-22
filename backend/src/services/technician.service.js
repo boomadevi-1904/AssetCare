@@ -15,6 +15,7 @@ export async function revokeAccess(tx, userId) {
   await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
   await tx.registeredDevice.updateMany({ where: { userId, isActive: true }, data: { isActive: false, revokedAt: now } });
   await tx.activationChallenge.updateMany({ where: { userId, revokedAt: null, consumedAt: null }, data: { revokedAt: now } });
+  await tx.deviceToken.updateMany({ where: { userId, isActive: true }, data: { isActive: false } });
 }
 export const audit = (tx, actorId, targetId, action) => tx.securityAudit.create({ data: { actorId, targetId, action } });
 export async function safeOperation(fn) {
@@ -78,6 +79,7 @@ export function createTechnicianService(db) {
       const now = new Date();
       await tx.session.updateMany({ where: { deviceId, revokedAt: null }, data: { revokedAt: now } });
       await tx.registeredDevice.update({ where: { id: deviceId }, data: { isActive: false, revokedAt: now } });
+      await tx.deviceToken.updateMany({ where: { deviceId }, data: { isActive: false } });
       await tx.activationChallenge.updateMany({ where: { userId: id, consumedAt: null, revokedAt: null }, data: { revokedAt: now } });
       await tx.user.update({ where: { id }, data: { onboardingStatus: 'RESET_REQUIRED' } });
       return { revoked: true };

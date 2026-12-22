@@ -36,6 +36,19 @@ enum InspectionStatus {
   REJECTED
 }
 
+enum MaintenancePriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum MaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 model User {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String         @db.VarChar(120)
@@ -61,6 +74,9 @@ model User {
   auditActions SecurityAudit[] @relation("AuditActor")
   auditTargets SecurityAudit[] @relation("AuditTarget")
 
+  assignedMaintenance MaintenanceRequest[] @relation("MaintenanceAssignee")
+  createdMaintenance MaintenanceRequest[] @relation("MaintenanceCreator")
+
   @@index([role, isActive, onboardingStatus])
   @@map("users")
 }
@@ -81,6 +97,8 @@ model RegisteredDevice {
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   sessions Session[]
+
+  pushTokens DeviceToken[]
 
   @@index([userId, isActive])
   @@map("registered_devices")
@@ -148,6 +166,7 @@ model Asset {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   inspections Inspection[]
+  maintenance MaintenanceRequest[]
 
   @@map("assets")
 }
@@ -162,6 +181,12 @@ model Inspection {
   maintenanceRequired Boolean          @default(false) @map("maintenance_required")
   latitude            Decimal?         @db.Decimal(9, 6)
   longitude           Decimal?         @db.Decimal(9, 6)
+  requestFingerprint String? @map("request_fingerprint") @db.VarChar(64)
+  locationAccuracy Float? @map("location_accuracy")
+  locationCapturedAt DateTime? @map("location_captured_at") @db.Timestamptz(3)
+  inspectedAt DateTime @default(now()) @map("inspected_at") @db.Timestamptz(3)
+  submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  maintenance MaintenanceRequest?
   status              InspectionStatus @default(PENDING)
   reviewerId          String?          @map("reviewer_id") @db.Uuid
   reviewRemarks       String?          @map("review_remarks")
@@ -187,6 +212,7 @@ model Attachment {
   objectKey        String     @unique @map("object_key") @db.VarChar(512)
   originalFileName String     @map("original_file_name") @db.VarChar(255)
   mimeType         String     @map("mime_type") @db.VarChar(100)
+  checksum String? @db.VarChar(64)
   size             Int
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   inspection       Inspection @relation(fields: [inspectionId], references: [id], onDelete: Restrict)
@@ -201,6 +227,12 @@ model Notification {
   inspectionId String?     @map("inspection_id") @db.Uuid
   title        String      @db.VarChar(160)
   message      String
+  type String @default("GENERAL") @db.VarChar(64)
+  eventKey String? @unique @map("event_key") @db.VarChar(255)
+  maintenanceId String? @map("maintenance_id") @db.Uuid
+  maintenance MaintenanceRequest? @relation(fields: [maintenanceId], references: [id], onDelete: SetNull)
+  readAt DateTime? @map("read_at") @db.Timestamptz(3)
+  outbox NotificationOutbox?
   isRead       Boolean     @default(false) @map("is_read")
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -214,6 +246,9 @@ model Notification {
 model DeviceToken {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
+  deviceId String? @map("device_id") @db.Uuid
+  device RegisteredDevice? @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  isActive Boolean @default(true) @map("is_active")
   token     String   @unique @db.VarChar(4096)
   platform  String   @db.VarChar(32)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -222,4 +257,52 @@ model DeviceToken {
 
   @@index([userId])
   @@map("device_tokens")
+}
+
+model MaintenanceRequest {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId String @map("asset_id") @db.Uuid
+  inspectionId String? @unique @map("inspection_id") @db.Uuid
+  assignedTechnicianId String @map("assigned_technician_id") @db.Uuid
+  createdById String @map("created_by_id") @db.Uuid
+  title String @db.VarChar(160)
+  description String
+  priority MaintenancePriority @default(MEDIUM)
+  status MaintenanceStatus @default(OPEN)
+  dueDate DateTime? @map("due_date") @db.Timestamptz(3)
+  resolutionRemarks String? @map("resolution_remarks")
+  cancellationReason String? @map("cancellation_reason")
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  inspection Inspection? @relation(fields: [inspectionId], references: [id], onDelete: Restrict)
+  assignedTechnician User @relation("MaintenanceAssignee", fields: [assignedTechnicianId], references: [id], onDelete: Restrict)
+  createdBy User @relation("MaintenanceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  notifications Notification[]
+  @@index([assignedTechnicianId, status, createdAt])
+  @@index([assetId, createdAt])
+  @@index([status, createdAt])
+  @@map("maintenance_requests")
+}
+
+// A reservation is persisted BEFORE touching MinIO. Committing attachments removes it.
+model ObjectCleanup {
+  objectKey String @id @map("object_key") @db.VarChar(512)
+  eligibleAt DateTime @map("eligible_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([eligibleAt])
+  @@map("object_cleanup")
+}
+
+model NotificationOutbox {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationId String @unique @map("notification_id") @db.Uuid
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  attempts Int @default(0)
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
+  @@index([deliveredAt, availableAt])
+  @@map("notification_outbox")
 }

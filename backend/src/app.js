@@ -7,11 +7,14 @@ import { errorHandler, notFound } from './middleware/error.middleware.js';
 import { createAuthRoutes } from './routes/auth.routes.js';
 import { allowedOrigins } from './config/auth.js';
 import { createAssetRoutes } from './routes/asset.routes.js';
+import { randomUUID } from 'node:crypto';
+import { createWorkflowRoutes } from './routes/workflow.routes.js';
 
 export function createApp(readinessOptions, options = {}) {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use((req, res, next) => { req.requestId = randomUUID(); res.set('X-Request-ID', req.requestId); next(); });
   app.use(helmet());
   const origins = allowedOrigins();
   app.use(cors({
@@ -24,6 +27,7 @@ export function createApp(readinessOptions, options = {}) {
   app.use('/api/auth', createAuthRoutes(options));
   app.use('/api/assets', createAssetRoutes(options));
   app.use('/api/technicians', createTechnicianRoutes(options));
+  app.use('/api', createWorkflowRoutes(options));
   app.use(notFound);
   app.use(errorHandler);
 
