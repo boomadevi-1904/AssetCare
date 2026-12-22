@@ -1,5 +1,56 @@
 # AssetCare standalone demo checkpoint
 
+## Latest continuation — targeted Android Kotlin build-script fix
+
+The user ran the standard checks in normal macOS Terminal after the prior
+sandbox-blocked delivery attempt: **101 Flutter tests passed, 1 skipped**
+(user-reported). Do not repeat the completed demo implementation or those tests
+for this build-script-only fix. APK generation then reached Kotlin script
+compilation and failed at the fully qualified `java.util.Base64` reference.
+
+- Branch at start: feat/complete-assetcare-mvp; HEAD d98d1c3. The only pre-existing
+  working-tree change was the user's explicit `import java.util.Base64` and
+  `Base64.getDecoder()` correction. That change was preserved, with a blank line
+  separating imports from the plugins block.
+- Root cause: Gradle's `java` DSL accessor shadows the Java package name in the
+  script expression. The unresolved `util` reference also prevents inference of
+  the map result type. Importing Base64 explicitly and using the unqualified
+  class name removes that ambiguity; no explicit generic type is needed.
+- Modified project files: mobile/android/app/build.gradle.kts and this checkpoint.
+  APP_MODE=demo, both application IDs, labels, Firebase mode selection, signing,
+  SDK levels and all application features are unchanged. No tool versions changed.
+- AGP diagnostic inspected from the cached 9.3.1 class annotation:
+  com.android.build.gradle.internal.dsl.BaseAppModuleExtension is deprecated with
+  the default WARNING level, recommending ApplicationExtension for the new DSL
+  and noting removal in AGP 10.0. The existing problems report also records a
+  Kotlin Android plugin deprecation as WARNING. No project warnings-as-errors
+  setting was found. No AGP/DSL migration or warning suppression is needed for
+  this Base64 correction; android.newDsl=false remains unchanged.
+- Verification: compiled the exact extracted mode-selection expression with the
+  existing cached Kotlin 2.4.20 compiler and existing JDK, directly without Gradle.
+  A temporary scope supplied a shadowing java accessor. All eight checks passed:
+  missing, empty and non-string property; fullstack; demo; multiple defines;
+  empty comma-separated entries; and an unrelated mode key. Temporary verification
+  sources/classes remain ignored under mobile/build/base64-static-check/.
+- git diff --check passed. This is targeted Kotlin/static verification, not a full
+  Gradle script or APK build. No Gradle/Flutter build, phone/emulator, GitHub
+  authentication or push was attempted. No Keychain, system settings, credentials,
+  caches or SDK files were modified. Available storage: approximately 19 GiB.
+
+Exact next command for the user's normal Mac Terminal:
+
+```sh
+cd /Users/grootan/Documents/Flutter/AssetCare/mobile
+flutter build apk --debug --target-platform android-arm64 --dart-define=APP_MODE=demo
+```
+
+APK generation and binary verification remain pending that Terminal build.
+Physical Vivo acceptance remains separately pending. The older sandbox blockers
+and progress estimates below are historical; the standard Flutter test result
+above supersedes the earlier blocked-runner status.
+
+---
+
 The user explicitly resumed work on 2026-12-22. The previous pause checkpoint is
 preserved at checkpoints/pre-demo-2026-12-22.md. Preserve full-stack mode.
 
