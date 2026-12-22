@@ -356,8 +356,9 @@ void main() {
     worker.addListener(() {
       if (!done.isCompleted &&
           worker.records.length == 2 &&
-          worker.records.every((r) => r.state == SyncState.synced))
+          worker.records.every((r) => r.state == SyncState.synced)) {
         done.complete();
+      }
     });
     final first = worker.sync();
     await api.started.future;
