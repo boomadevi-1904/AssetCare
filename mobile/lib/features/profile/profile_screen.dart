@@ -1,7 +1,11 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/providers/auth_provider.dart';
+import '../settings/settings_screen.dart';
+import '../synchronization/sync_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.openDiagnostics});
@@ -35,15 +39,25 @@ class ProfileScreen extends StatelessWidget {
         const Divider(),
         const ListTile(
           title: Text('Application version'),
-          subtitle: Text('0.1.0+1'),
+          subtitle: Text('0.3.0+3'),
         ),
-        ListTile(
-          title: const Text('Development diagnostics'),
-          subtitle: const Text('API, database and storage status'),
-          leading: const Icon(Icons.monitor_heart_outlined),
-          onTap: openDiagnostics,
-        ),
+        if (!AppMode.demo)
+          ListTile(
+            title: const Text('Development diagnostics'),
+            subtitle: const Text('API, database and storage status'),
+            leading: const Icon(Icons.monitor_heart_outlined),
+            onTap: openDiagnostics,
+          ),
         if (!user.isAdmin) ...[
+          ListTile(
+            title: Text(
+              AppMode.demo ? 'Local drafts' : 'Synchronization center',
+            ),
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const SyncScreen()),
+            ),
+          ),
           SwitchListTile(
             title: const Text('Biometric session unlock'),
             subtitle: const Text(
@@ -70,7 +84,11 @@ class ProfileScreen extends StatelessWidget {
                 builder: (ctx) => AlertDialog(
                   title: const Text('Deregister Device?'),
                   content: const Text(
-                    'Server access will be revoked. A new ADMIN code and PIN setup will be required.',
+                    AppMode.demo
+                        ? 'Local registration will be revoked. A new ADMIN code and PIN setup will be required.'
+                        : AppMode.demo
+                        ? 'Local registration will be revoked. A new ADMIN code and PIN setup will be required.'
+                        : 'Server access will be revoked. A new ADMIN code and PIN setup will be required.',
                   ),
                   actions: [
                     TextButton(
@@ -97,8 +115,17 @@ class ProfileScreen extends StatelessWidget {
           label: const Text('Logout'),
         ),
         const SizedBox(height: 16),
+        ListTile(
+          title: const Text('Settings and privacy'),
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          ),
+        ),
         const Text(
-          'Logout requests server session revocation and removes local session data. Technician device registration is preserved for PIN login.',
+          AppMode.demo
+              ? 'Logout preserves demo records, photos and technician registration on this device.'
+              : 'Logout requests server session revocation and removes the session token. Technician device registration and owner-isolated pending inspections are preserved.',
         ),
       ],
     );

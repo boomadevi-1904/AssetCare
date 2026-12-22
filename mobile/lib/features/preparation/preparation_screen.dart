@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/native/native_services.dart';
 import 'preparation_provider.dart';
+import '../inspections/inspection_form_screen.dart';
 
 class PreparationScreen extends StatelessWidget {
   const PreparationScreen({super.key});
@@ -15,8 +16,20 @@ class PreparationScreen extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         children: [
           const Text(
-            'Preparation only. Nothing is submitted or uploaded. This draft does not survive app restart.',
+            'Capture private evidence, then complete the inspection form to save a persistent draft or submit it.',
           ),
+          if (draft.asset != null)
+            FilledButton(
+              onPressed: draft.busy
+                  ? null
+                  : () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const InspectionFormScreen(),
+                      ),
+                    ),
+              child: const Text('Complete inspection form'),
+            ),
           if (draft.asset case final asset?)
             Card(
               child: ListTile(

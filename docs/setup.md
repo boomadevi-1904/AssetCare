@@ -113,3 +113,47 @@ registration before issuing a replacement code.
 Native acceptance is pending until V2225 is connected and authorized. Use the
 expanded checklist in native-features.md, including Android force-stop during a
 photo capture and independent ADMIN revocation while the technician is locked.
+
+
+## Current continuation run and build commands
+
+First read final-project-report.md for current Docker/storage and disk blockers.
+After the existing local infrastructure is healthy, run from backend/:
+
+```sh
+npm ci
+npm run db:generate
+npm run db:validate
+npm run db:migrate
+npm run db:status
+npm run db:seed
+npm run storage:init
+npm run dev
+```
+
+Do not bootstrap an existing ADMIN. For private recovery only:
+`cd backend` then `npm run admin:recover`. ADMIN login email is
+admin@assetcare.local; enter the existing password privately in the application.
+No account credential belongs in .env or chat. API_BASE_URL is a Flutter build
+setting, never an infrastructure secret.
+
+From mobile/:
+
+```sh
+flutter pub get
+dart format lib test tool
+flutter analyze
+flutter test --concurrency=1
+flutter run -d chrome --web-port=5173 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+flutter build web --no-wasm-dry-run --dart-define=API_BASE_URL=http://127.0.0.1:5000
+flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+python3 tool/package_apk.py
+```
+
+Check free disk before builds. SDK 37 is required by the current notification
+plugin; install it through the authorized Android SDK workflow. Physical launch
+and USB forwarding are in android-testing.md. Version 0.2.0+2 deliberately marks
+an MVP candidate rather than claiming accepted 1.0.0. Application ID is preserved.
+No release build should be attempted without authorized signing and HTTPS.
+See firebase-setup.md for the optional real push configuration and deployment.md
+for the opt-in container overlay, backups and recovery boundaries.

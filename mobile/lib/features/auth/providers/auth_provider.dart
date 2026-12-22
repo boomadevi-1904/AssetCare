@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -32,6 +34,7 @@ class AuthProvider extends ChangeNotifier {
   final RegistrationStore registrations;
   final Future<void> Function(String ownerId)? clearUserData;
   bool needsReactivation = false;
+  bool offlineMode = false;
   bool _pendingRemoval = false;
   String? _removalOwner;
   String _removalReason = '';
@@ -147,8 +150,13 @@ class AuthProvider extends ChangeNotifier {
       } else if (error is ApiFailure && error.status == 401) {
         await logout(reason: 'Your session expired. Please sign in again.');
       } else {
-        status = AuthStatus.restoreError;
-        message = 'Your saved session could not be checked. Retry when connected, or sign out.';
+        if (_offlineProfile() != null && biometricEnabled) {
+          status = AuthStatus.locked;
+          message = 'Offline access requires biometrics and expires with the saved session.';
+        } else {
+          status = AuthStatus.restoreError;
+          message = 'Your saved session could not be checked. Retry when connected, or sign out.';
+        }
       }
     } finally {
       _restoring = false;
@@ -225,8 +233,12 @@ class AuthProvider extends ChangeNotifier {
     _removalOwner ??= user?.id ?? registration?['userId'] as String?;
     if (!_pendingRemoval) {
       _removalReason = confirmed
-          ? 'Device access was revoked or disabled by the server. Ask ADMIN for a new activation code.'
-          : 'Registration removed from this app. Server device revocation was not confirmed. Contact ADMIN to revoke it and issue a new activation code.';
+          ? (AppMode.demo
+                ? 'Local device access changed. Ask ADMIN for a new activation code.'
+                : 'Device access was revoked or disabled by the server. Ask ADMIN for a new activation code.')
+          : (AppMode.demo
+                ? 'Registration removed from this demo app. Ask ADMIN for a new activation code.'
+                : 'Registration removed from this app. Server device revocation was not confirmed. Contact ADMIN to revoke it and issue a new activation code.');
     }
     final operation = ++_generation;
     _expiry?.cancel();
@@ -276,6 +288,7 @@ class AuthProvider extends ChangeNotifier {
       return;
     }
     final operation = ++_generation;
+    offlineMode = false;
     _expiry?.cancel();
     final hadSession = _token != null;
     user = null;
@@ -383,6 +396,17 @@ class AuthProvider extends ChangeNotifier {
       if (_disposed || operation != _generation) return false;
       _token = result.accessToken;
       user = result.user;
+      offlineMode = false;
+      if (!kIsWeb && registration != null) {
+        final saved = {
+          ...registration!,
+          'offlineProfile': result.user.toJson(),
+          'validatedAt': DateTime.now().toUtc().toIso8601String(),
+        };
+        await _persistRegistration(saved, operation);
+        if (_disposed || operation != _generation) return false;
+        registration = saved;
+      }
       needsReactivation = false;
       status = AuthStatus.authenticated;
       _scheduleExpiry(operation);
@@ -480,6 +504,7 @@ class AuthProvider extends ChangeNotifier {
       }
       if (profile.isAdmin) return false;
       user = profile;
+      offlineMode = false;
       status = AuthStatus.authenticated;
       _scheduleExpiry(operation);
       _changed();
@@ -495,11 +520,52 @@ class AuthProvider extends ChangeNotifier {
       } else if (e.status == 401) {
         await logout(reason: 'Session expired. Enter PIN to sign in.');
       } else {
+        final cached = _offlineProfile();
+        if (cached != null && (e.status == null || e.status == 503)) {
+          user = cached;
+          offlineMode = true;
+          status = AuthStatus.authenticated;
+          _scheduleExpiry(operation);
+          _changed();
+          return true;
+        }
         message =
             'Session could not be validated. Check your connection or use PIN.';
         _changed();
       }
       return false;
+    }
+  }
+
+  // Only a secure snapshot obtained after server authentication is eligible.
+  // Local biometrics gate this existing session; they never issue a server token.
+  AppUser? _offlineProfile() {
+    if (kIsWeb || _token == null || registration == null) return null;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(
+          base64Url.decode(base64Url.normalize(_token!.split('.')[1])),
+        ),
+      ) as Map<String, dynamic>;
+      final validated = DateTime.parse(registration!['validatedAt'] as String);
+      final now = DateTime.now();
+      if (now.isBefore(validated) ||
+          now.difference(validated) > const Duration(hours: 4) ||
+          now.millisecondsSinceEpoch >= (claims['exp'] as int) * 1000) {
+        return null;
+      }
+      final profile = AppUser.fromJson(
+        Map<String, dynamic>.from(registration!['offlineProfile'] as Map),
+      );
+      if (profile.isAdmin ||
+          profile.id != registration!['userId'] ||
+          claims['sub'] != profile.id ||
+          claims['did'] != registration!['deviceId']) {
+        return null;
+      }
+      return profile;
+    } catch (_) {
+      return null;
     }
   }
 

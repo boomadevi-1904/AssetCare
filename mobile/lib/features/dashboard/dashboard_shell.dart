@@ -1,3 +1,5 @@
+import '../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +14,14 @@ import '../technicians/technician_overview.dart';
 import '../scanner/scanner_screen.dart';
 import '../preparation/preparation_provider.dart';
 import '../preparation/preparation_screen.dart';
+import '../inspections/workflow_screens.dart';
+import '../inspections/workflow_repository.dart';
+import '../synchronization/sync_screen.dart';
+import '../synchronization/sync_provider.dart';
+import '../settings/settings_screen.dart';
+import 'business_overview.dart';
+import '../notifications/push_service.dart';
+import '../../core/network/api_gateway.dart';
 
 class DashboardShell extends StatefulWidget {
   const DashboardShell({super.key, required this.openDiagnostics});
@@ -20,8 +30,64 @@ class DashboardShell extends StatefulWidget {
   State<DashboardShell> createState() => _DashboardShellState();
 }
 
-class _DashboardShellState extends State<DashboardShell> {
+class _DashboardShellState extends State<DashboardShell>
+    with WidgetsBindingObserver {
   int _index = 0;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PushService.instance.pendingOpen.addListener(_notificationTap);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notificationTap();
+      _resumePush();
+    });
+  }
+
+  @override
+  void dispose() {
+    PushService.instance.pendingOpen.removeListener(_notificationTap);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _resumePush() async {
+    if (AppMode.demo || !PushService.instance.available) return;
+    final auth = context.read<AuthProvider>(),
+        store = context.read<SyncProvider>().store;
+    final owner = auth.user?.id, generation = auth.generation;
+    try {
+      final preferences = await store.cached('preferences');
+      if (!mounted || !preferences.any((p) => p['enabled'] == true)) return;
+      await PushService.instance.enable(
+        context.read<ApiGateway>(),
+        () =>
+            auth.status == AuthStatus.authenticated &&
+            auth.user?.id == owner &&
+            auth.generation == generation,
+        requestPermission: false,
+      );
+    } catch (_) {
+      /* In-app notifications remain independent of push configuration. */
+    }
+  }
+
+  void _notificationTap() {
+    if (!mounted || PushService.instance.pendingOpen.value == null) return;
+    PushService.instance.pendingOpen.value = null;
+    _open(const RecordsScreen(kind: RecordKind.notifications));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final sync = context.read<SyncProvider>();
+      if (!AppMode.demo && sync.autoSync) sync.sync();
+    }
+  }
+
+  void _open(Widget screen) =>
+      Navigator.push<void>(context, MaterialPageRoute(builder: (_) => screen));
   Future<void> _add() async {
     final asset = await Navigator.of(
       context,
@@ -124,23 +190,71 @@ class _DashboardShellState extends State<DashboardShell> {
             label: const Text('Browse Assets'),
           ),
           const SizedBox(height: 24),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text(
-                'Scan an asset and prepare a private photo and location. Inspection submission is not yet implemented.',
-              ),
+          OutlinedButton(
+            onPressed: () => _open(const SyncScreen()),
+            child: Text(
+              AppMode.demo
+                  ? 'Continue local draft'
+                  : 'Continue Draft / Sync Now',
             ),
           ),
         ],
+        const BusinessOverview(),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (user.isAdmin)
+              OutlinedButton.icon(
+                onPressed: () => _open(
+                  Scaffold(
+                    appBar: AppBar(title: const Text('Reports')),
+                    body: const SingleChildScrollView(
+                      padding: EdgeInsets.all(24),
+                      child: BusinessOverview(),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.bar_chart),
+                label: const Text('Reports'),
+              ),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _open(const RecordsScreen(kind: RecordKind.inspections)),
+              icon: const Icon(Icons.fact_check_outlined),
+              label: Text(
+                user.isAdmin ? 'Review Inspections' : 'Inspection History',
+              ),
+            ),
+            if (!AppMode.demo)
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _open(const RecordsScreen(kind: RecordKind.maintenance)),
+                icon: const Icon(Icons.build_outlined),
+                label: Text(
+                  user.isAdmin ? 'Maintenance' : 'Assigned Maintenance',
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _open(const RecordsScreen(kind: RecordKind.notifications)),
+              icon: const Icon(Icons.notifications_outlined),
+              label: const Text('Notifications'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _open(const SettingsScreen()),
+              icon: const Icon(Icons.settings_outlined),
+              label: const Text('Settings'),
+            ),
+          ],
+        ),
       ],
     );
     return Scaffold(
       appBar: AppBar(
         title: Text(
           (user.isAdmin
-              ? ['AssetCare', 'Assets', 'Technicians', 'Profile']
-              : ['AssetCare', 'Assets', 'Scan', 'Profile'])[_index],
+              ? ['AssetCare', 'Assets', 'Technicians', 'Inspections', 'Profile']
+              : ['AssetCare', 'Assets', 'Scan', 'History', 'Profile'])[_index],
         ),
       ),
       body: IndexedStack(
@@ -152,6 +266,9 @@ class _DashboardShellState extends State<DashboardShell> {
             _index == 2 ? const TechniciansScreen() : const SizedBox.shrink(),
           if (!user.isAdmin)
             _index == 2 ? const ScannerScreen() : const SizedBox.shrink(),
+          _index == 3
+              ? const RecordsScreen(kind: RecordKind.inspections)
+              : const SizedBox.shrink(),
           ProfileScreen(openDiagnostics: widget.openDiagnostics),
         ],
       ),
@@ -185,6 +302,10 @@ class _DashboardShellState extends State<DashboardShell> {
               icon: Icon(Icons.qr_code_scanner),
               label: 'Scan',
             ),
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            label: user.isAdmin ? 'Inspections' : 'History',
+          ),
           const NavigationDestination(
             icon: Icon(Icons.person_outline),
             label: 'Profile',

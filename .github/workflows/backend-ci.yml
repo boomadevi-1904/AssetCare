@@ -1,0 +1,67 @@
+name: Backend CI
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md', 'AGENTS.md', 'mobile/README.md']
+  pull_request: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run: {working-directory: backend}
+    services:
+      postgres:
+        image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+        env:
+          POSTGRES_DB: assetcare
+          POSTGRES_USER: assetcare_ci
+          # Disposable runner fixture only; never a development/production secret.
+          POSTGRES_PASSWORD: ci-only-fixture
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U assetcare_ci -d assetcare"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://assetcare_ci:ci-only-fixture@127.0.0.1:5432/assetcare?schema=public
+      FIREBASE_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: {node-version: '26.6.0', cache: npm, cache-dependency-path: backend/package-lock.json}
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/ci-env.js
+      - run: npm run db:validate
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npm run db:status
+      - run: npm run db:seed
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run test:concurrency
+      - run: npm run db:verify
+      - name: Report known local-only storage findings
+        run: |
+          npm audit --json > audit.json || audit_status=$?
+          node scripts/audit-gate.js audit.json
+      - name: Build non-root runtime image
+        run: docker build --target runtime --tag assetcare-api:ci .
+      - name: Verify independent container liveness and graceful shutdown
+        run: |
+          docker run -d --name assetcare-api-ci -p 127.0.0.1:5000:5000 -e JWT_SECRET -e AUTH_PEPPER -e DATABASE_URL -e MINIO_ENDPOINT=127.0.0.1 -e MINIO_PORT=9000 -e MINIO_USE_SSL=false -e MINIO_ACCESS_KEY=ci-placeholder -e MINIO_SECRET_KEY=ci-only-placeholder -e MINIO_BUCKET=assetcare-inspections assetcare-api:ci
+          trap 'docker stop --time 10 assetcare-api-ci >/dev/null' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail http://127.0.0.1:5000/api/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: backend-audit, path: backend/audit.json, retention-days: 7}

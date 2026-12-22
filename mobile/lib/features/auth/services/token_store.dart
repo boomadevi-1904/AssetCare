@@ -23,14 +23,15 @@ class MemoryTokenStore extends TokenStore {
 }
 
 class SecureTokenStore extends TokenStore {
-  static const _key = 'assetcare.access_token';
+  SecureTokenStore({this.key = 'assetcare.access_token'});
+  final String key;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   @override
-  Future<String?> read() => _storage.read(key: _key);
+  Future<String?> read() => _storage.read(key: key);
   @override
-  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  Future<void> write(String token) => _storage.write(key: key, value: token);
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() => _storage.delete(key: key);
 }
 
 // Browsers deliberately have no persistent session storage, even encrypted localStorage.

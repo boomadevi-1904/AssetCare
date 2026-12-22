@@ -17,6 +17,15 @@ class AppUser {
   final UserRole role;
   bool get isAdmin => role == UserRole.admin;
   String get roleLabel => isAdmin ? 'ADMIN' : 'TECHNICIAN';
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'role': roleLabel,
+    'phoneNumber': phoneNumber,
+    'employeeId': employeeId,
+    'deviceId': deviceId,
+  };
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
     if ([

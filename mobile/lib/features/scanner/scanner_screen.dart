@@ -95,7 +95,9 @@ class _ScannerScreenState extends State<ScannerScreen>
       if (!mounted) return;
       if (!asset.isActive) throw const ApiFailure('This asset is inactive.');
       final draft = context.read<PreparationProvider>();
-      if (draft.hasDraft && draft.asset?.id != asset.id) {
+      if (draft.hasDraft &&
+          draft.asset != null &&
+          draft.asset!.id != asset.id) {
         final replace = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(

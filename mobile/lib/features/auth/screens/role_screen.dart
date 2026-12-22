@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +49,8 @@ class _RoleScreenState extends State<RoleScreen> {
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const Text('Asset Inspection & Maintenance'),
+                if (AppMode.demo)
+                  const Text('Demo Mode · works entirely offline'),
                 const SizedBox(height: 32),
                 if (context.watch<AuthProvider>().needsReactivation)
                   const Text(
@@ -119,7 +123,9 @@ class _TechnicianLoginState extends State<TechnicianLogin> {
         setState(
           () => _error = e is ApiFailure && e.status == 401
               ? 'Activation code is invalid, expired or unavailable. Ask ADMIN for a new code.'
-              : 'Unable to verify. Check your connection and entered values.',
+              : e is ApiFailure
+              ? e.message
+              : 'Unable to verify. Check the entered values and retry.',
         );
       }
     } finally {

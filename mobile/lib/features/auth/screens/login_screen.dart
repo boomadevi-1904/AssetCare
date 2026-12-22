@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -86,7 +88,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: theme.textTheme.titleLarge,
                             ),
                             const SizedBox(height: 8),
-                            const Text('Sign in with your assigned account.'),
+                            Text(
+                              AppMode.demo
+                                  ? 'Demo admin: admin@assetcare.demo\nPassword: DemoAdmin@123'
+                                  : 'Sign in with your assigned account.',
+                            ),
                             const SizedBox(height: 24),
                             TextFormField(
                               key: const Key('login-email'),

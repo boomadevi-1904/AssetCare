@@ -210,3 +210,67 @@ Clients must accept these codes only as the documented protocol, never reflect
 arbitrary server messages, and ignore stale-generation or external-origin errors.
 Terminal responses trigger local registration cleanup and new ADMIN activation;
 they grant no access. Ordinary list/detail responses remain credential-free.
+
+
+## Current inspection, maintenance, notification and dashboard contract
+
+OpenAPI inventory: [openapi.json](openapi.json). All new business endpoints require
+Bearer access authentication and current active account/session/device validation.
+TECHNICIAN reads are owner-scoped; ADMIN reads include all records. Client identity,
+reviewer identity and object paths are never trusted. Responses set no-store and
+include an X-Request-ID header. Errors remain `{error, code?}`; terminal device
+codes retain their previous semantics. ASSET_INACTIVE is a safe 409 business code.
+
+| Method and endpoint | Role | Request and response |
+| --- | --- | --- |
+| POST /api/inspections | TECHNICIAN | multipart metadata JSON + photos; 201 `{inspection,replayed:false}`, matching retry 200 with replayed:true |
+| GET /api/inspections | Both | page/pageSize, assetId, condition, status, maintenanceRequired=true/false, from/to ISO dates, search; ADMIN also technicianId; `{data,pagination}` |
+| GET /api/inspections/client/:clientSubmissionId | Both | UUID; owner-scoped `{inspection}` or 404; lost-response recovery |
+| GET /api/inspections/:id | Both | UUID; owner-scoped `{inspection}` |
+| POST /api/inspections/:id/approve | ADMIN | `{reviewRemarks?}`; pending-only `{inspection}` |
+| POST /api/inspections/:id/reject | ADMIN | `{reviewRemarks}` 10–5000 characters; pending-only `{inspection}` |
+| GET /api/inspections/:id/attachments/:attachmentId | Both | Both UUIDs; authorized private JPEG bytes, no-store/nosniff |
+| GET /api/maintenance | Both | page/pageSize, status, assetId; technician assignment scope; `{data,pagination}` |
+| POST /api/maintenance | ADMIN | assetId, optional inspectionId, assignedTechnicianId, title, description, optional priority/dueDate; 201 `{maintenance}` |
+| GET /api/maintenance/:id | Both | ADMIN or current assignee; `{maintenance}` |
+| PATCH /api/maintenance/:id | ADMIN | Open work only: title/description/priority/assignedTechnicianId/dueDate; `{maintenance}` |
+| POST /api/maintenance/:id/start | TECHNICIAN | `{}`; own OPEN -> IN_PROGRESS; `{maintenance}` |
+| POST /api/maintenance/:id/complete | TECHNICIAN | `{remarks}` 10–5000 chars; own IN_PROGRESS -> COMPLETED |
+| POST /api/maintenance/:id/cancel | ADMIN | `{remarks}` 10–5000 chars; OPEN/IN_PROGRESS -> CANCELLED |
+| GET /api/notifications | Both | Owner only; page/pageSize; `{data,pagination}` |
+| GET /api/notifications/unread-count | Both | `{count}` |
+| PATCH /api/notifications/:id/read | Both | Owner UUID; `{read:true}`; first readAt retained |
+| POST /api/notifications/read-all | Both | `{updated:<count>}` for owner only |
+| POST /api/devices/push-token | Both | `{token,platform:"android"}`; current SDK FID target, authenticated device/account association; `{registered:true}` |
+| DELETE /api/devices/push-token | Both | `{token}`; removes only current owner's/device's target; `{removed:true}` |
+| GET /api/dashboard | Both | Server aggregate summary, condition/review/maintenance groups, recent five inspections, generatedAt; technician counts scoped to self |
+
+Inspection metadata fields (all required except remarks may be empty when no
+maintenance is requested): clientSubmissionId UUID, assetId UUID, condition
+GOOD/FAIR/DAMAGED, remarks <=5000 chars, maintenanceRequired boolean, latitude
+number [-90,90], longitude [-180,180], locationAccuracy number [0,100000],
+locationCapturedAt ISO timestamp and inspectedAt ISO timestamp. Capture timestamps
+cannot exceed server time by more than five minutes. Normal submission requires
+1–3 JPEG/PNG photos, each <=8 MiB; request <=25 MiB. Remarks need 10 characters
+when maintenance is requested. Server strips EXIF and stores safe JPEG evidence.
+
+Inspection responses include safe asset/technician/reviewer summaries and attachment
+metadata without object keys or credential fields. Decimal coordinates serialize as
+strings. The request fingerprint is an idempotency checksum, not an authentication
+secret. See object-storage.md for compensation and offline-sync.md for reconciliation.
+
+Maintenance title <=160 chars, description <=5000 chars, eligible activated active
+assignee, active asset, optional ISO dueDate/null. Priority LOW/MEDIUM/HIGH defaults
+MEDIUM. A linked inspection must match the asset and request maintenance. One
+request per linked inspection, including cancelled history. Standalone asset work
+is allowed. Reassignment is allowed only while OPEN; ownership is enforced again
+at start/complete. Completed work needs a timestamp and meaningful resolution;
+cancellation needs meaningful reason. Both terminal states preserve history.
+
+Pagination defaults to page=1, pageSize=20; pageSize max50, page max100000.
+Dates/filter enums/UUIDs and unknown request fields are validated. 400 invalid
+input, 401 invalid/expired/revoked session, 403 role/ownership boundary, 404
+unavailable record, 409 duplicate payload/transition/inactive asset, 413 attachment
+limit, 415 multipart/format requirement, 429 rate/capacity limit, 503 dependency
+failure. Unexpected internals are masked as 500. Treat uncertain submission
+responses as reconciliation-required; never invent a new UUID automatically.

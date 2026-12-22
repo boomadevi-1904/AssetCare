@@ -1,3 +1,5 @@
+import '../../../core/config/app_mode.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,8 @@ import '../widgets/asset_qr.dart';
 import '../../preparation/preparation_provider.dart';
 import '../../preparation/preparation_screen.dart';
 import 'asset_form_screen.dart';
+import '../../inspections/workflow_screens.dart';
+import '../../inspections/workflow_repository.dart';
 
 class AssetDetailScreen extends StatefulWidget {
   const AssetDetailScreen({super.key, required this.id});
@@ -158,6 +162,10 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text('Category: ${asset.category}'),
+                    if (asset.cachedAt != null)
+                      Text(
+                        'Cached asset · ${asset.cachedAt!.toLocal()}. The server rechecks availability on submission.',
+                      ),
                     const SizedBox(height: 8),
                     Text('Location: ${asset.location}'),
                     const SizedBox(height: 8),
@@ -180,7 +188,9 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                       FilledButton(
                         onPressed: () async {
                           final draft = context.read<PreparationProvider>();
-                          if (draft.hasDraft && draft.asset?.id != asset.id) {
+                          if (draft.hasDraft &&
+                              draft.asset != null &&
+                              draft.asset!.id != asset.id) {
                             final replace = await showDialog<bool>(
                               context: context,
                               builder: (ctx) => AlertDialog(
@@ -217,6 +227,33 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                         child: const Text('Start Inspection Preparation'),
                       ),
                     Center(child: AssetQr(assetCode: asset.assetCode)),
+                    if (admin) ...[
+                      TextButton(
+                        onPressed: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RecordsScreen(
+                              kind: RecordKind.inspections,
+                              assetId: asset.id,
+                            ),
+                          ),
+                        ),
+                        child: const Text('View asset inspections'),
+                      ),
+                      if (!AppMode.demo)
+                        TextButton(
+                          onPressed: () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => RecordsScreen(
+                                kind: RecordKind.maintenance,
+                                assetId: asset.id,
+                              ),
+                            ),
+                          ),
+                          child: const Text('View asset maintenance'),
+                        ),
+                    ],
                     const SizedBox(height: 8),
                     SelectableText(
                       assetQrPayload(asset.assetCode),

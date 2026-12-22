@@ -1,0 +1,35 @@
+# Opt-in local API container; the original host development workflow is preserved.
+services:
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file: ./backend/.env
+    environment:
+      # This compose overlay remains local learning, including its archived MinIO.
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      MINIO_ENDPOINT: minio
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks: [default, storage]
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  migrate:
+    profiles: [tools]
+    build:
+      context: ./backend
+      target: build
+    user: node
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    command: [npm, run, db:migrate]
+    depends_on:
+      postgres: {condition: service_healthy}

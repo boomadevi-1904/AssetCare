@@ -8,8 +8,8 @@
   with Express, Prisma 7.10.1, and the MinIO SDK.
 - Day 2 includes authentication, role-based asset CRUD (soft deletion), secure
   native sessions, in-memory browser sessions, and QR generation. Preserve Day 1
-  health/readiness and private storage. Day 3 adds admin-managed technician onboarding, PIN/device sessions and native preparation. Inspection submission/uploads, offline sync and FCM remain deferred.
-- Do not commit, push, reset/drop databases, delete volumes, or run global prune.
+  health/readiness and private storage. Day 3 adds admin-managed technician onboarding, PIN/device sessions and native preparation. The current continuation adds inspection/review, private uploads, maintenance, SQLite foreground sync and optional FCM adapters. Read docs/final-project-report.md for actual acceptance blockers.
+- Commits and normal pushes require explicit session authorization (granted for the current verified continuation). Never reset/drop original databases, delete volumes or run global prune.
   Day 1 baseline is a0f4245. Proposed Day 2 message: `feat: implement authentication and asset management`.
 
 ## Safety and conventions
@@ -94,12 +94,62 @@ blocked checks distinctly. See docs/day1-report.md and docs/security.md.
 - Sensitive ADMIN actions require password reauthentication within five minutes.
 - local_auth unlocks only an existing server-validated session; never mint a JWT
   from a local biometric result. Never persist PINs.
-- Private preparation is user-scoped and never submitted/uploaded today. Cleanup
+- Transient preparation is user-scoped; only the explicit complete form/queue workflow submits copied persistent evidence. Cleanup
   must preserve live scope leases, active captures, other UUID owners, symlinks
-  and unknown files. Draft state remains memory-only.
+  and unknown files. Transient preparation remains memory-only; persistent inspection documents/photos live separately and must survive logout/revocation.
 - Preserve terminal revocation codes and generation guards. Network failure or
   ordinary session expiry must not erase the registered device credential.
 - Existing integration suites use rollback. The dedicated test:concurrency suite
   requires visible committed fixtures for independent connections and cleans
   only exact marker-checked test accounts in finally; never clear original data.
 - Read docs/day3-report.md for verification gaps before claiming completion.
+
+
+## Current business workflow invariants
+
+- Read docs/implementation-checklist.md and docs/final-project-report.md. Historical
+  Day 1–3 reports are not current acceptance evidence.
+- Inspection retries retain their UUID and original-byte checksum fingerprint.
+  Do not edit queued/uncertain submissions or delete referenced remote evidence.
+- Persist ObjectCleanup reservations before MinIO writes. Only aged exact reserved
+  keys with no committed Attachment reference may be removed. No arbitrary sweep.
+- Review and maintenance transitions use conditional updates; identity and ownership
+  derive from current server sessions, rechecked under the user lock for mutations.
+- Business notifications/outbox commit with their transition. Push contains generic
+  text and notification ID only. Firebase remains optional and never fabricated.
+- Android SQLite is owner-scoped and unencrypted. Persistent files are separate
+  from transient preparation cleanup. Logout/revocation retains pending work.
+- Offline access requires the secure previously validated unexpired session and
+  OS biometrics; at most four hours and never beyond JWT expiry. Sync always
+  requires online authorization. Never introduce local PIN hashes or token minting.
+- Current installed FlutterFire uses FID registration and Admin SDK fid targets.
+  DeviceToken remains push-only and never participates in device PIN authentication.
+- Preserve scoped mysql2 3.27.0 override for Prisma CLI in addition to Effect.
+- Run Flutter tests serially on this constrained Mac. Check disk before builds.
+  scripts/verify-isolated.py uses only a newly created native test cluster; never
+  redirect its cleanup to an existing server or data directory.
+
+## Standalone demo continuation (2026-12-22)
+
+- The user explicitly authorized a separate `APP_MODE=demo` learning application.
+  Full-stack invariants above still apply to full-stack mode. Demo uses its own
+  Android application ID, SQLite file, secure keys and evidence namespace.
+- Demo authentication uses Android secure storage for salted local PIN verifiers,
+  activation/device credentials and opaque local sessions. This authorized local
+  model never issues a JWT or changes the full-stack offline-auth policy.
+- Demo must not initialize Firebase, health/readiness checks, connectivity listeners
+  or backend synchronization. Preserve real native integrations; never fabricate
+  coordinates, camera/scanner results or biometric success. Missing GPS may be
+  explicitly accepted only in demo mode.
+- Current company-Mac restrictions: no Keychain/security commands or credential
+  helper changes, sudo, system/global configuration changes, unrelated cleanup,
+  Docker/database repair or global tool installation. Stop any command that raises
+  an authentication/system permission popup. No phone, emulator, ADB reverse or USB
+  debugging is required or permitted for this continuation.
+- Check storage before major builds; warn below 8 GiB and pause storage-intensive
+  operations below 5 GiB. Read docs/implementation-checkpoint.md and demo-mode.md
+  before resuming. Do not repeat a build blocked by unchanged sandbox restrictions.
+- The current sandbox denies local sockets needed by Gradle and standard flutter
+  test. Headless tests with VM service disabled provide separate local evidence;
+  do not claim a standard-runner pass, APK success or physical acceptance until
+  verified. Only normal feature-branch pushes are authorized; never merge main.

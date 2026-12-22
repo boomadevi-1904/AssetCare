@@ -148,3 +148,49 @@ obtaining another normal session. Only successful grant verification permits
 set-pin; the backend still consumes that grant once and atomically replaces the
 old device/session. The replacement local registration starts without biometric
 enrollment, so the prior device preference cannot carry over.
+
+
+## Current offline and business boundaries
+
+Existing ADMIN credentials/access are preserved. No password recovery from hashes,
+account duplication, public registration or fake SMS was introduced. Use the
+interactive admin:recover command privately when necessary. New business mutations
+recheck the current session/user/device after acquiring the same user row lock used
+by reset/revocation. Read endpoints enforce current auth middleware and ownership.
+Pending local work is preserved across logout and confirmed device revocation.
+See offline-sync.md for the deliberately bounded biometric-only offline policy.
+
+```mermaid
+sequenceDiagram
+  actor A as ADMIN
+  participant F as Flutter
+  participant E as Express
+  participant P as PostgreSQL
+  A->>F: Email and private password
+  F->>E: Login over configured API
+  E->>P: Load active ADMIN and verify bcrypt
+  E->>P: Create revocable session
+  E-->>F: Restricted JWT and safe profile
+  F->>F: Secure Android token or browser memory
+  F->>E: Protected request
+  E->>P: Validate current user, role and session
+```
+
+```mermaid
+sequenceDiagram
+  actor A as ADMIN
+  actor T as Technician
+  participant E as Express
+  participant P as PostgreSQL
+  A->>E: Create technician and issue code after reauthentication
+  E->>P: Expiring keyed challenge and audit
+  A-->>T: Private ADMIN handoff (no SMS claim)
+  T->>E: Verify code
+  E-->>T: Short-lived single-use grant
+  T->>E: Grant, chosen PIN and installation registration
+  E->>P: Lock user, consume grant, replace device and issue session
+  E-->>T: Random device credential and JWT once
+  T->>T: Secure device/session storage; never persist PIN
+  T->>E: Registered device credential plus PIN on later login
+  E->>P: Check active device, bcrypt PIN and lockout counters
+```

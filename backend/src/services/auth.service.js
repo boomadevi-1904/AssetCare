@@ -35,7 +35,12 @@ export function createAuthService({ db, config }) {
       if (session.revokedAt || session.expiresAt <= new Date()) throw new ApiError(401, 'Invalid or expired session.');
       return { ...session.user, sessionId: session.id, deviceId: session.deviceId };
     }),
-    logout: (user) => safeOperation(() => db.session.updateMany({ where: { id: user.sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })),
+    logout: (user) => safeOperation(() => db.$transaction(async (tx) => {
+      await lockUser(tx, user.id);
+      const result = await tx.session.updateMany({ where: { id: user.sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (result.count) await tx.deviceToken.updateMany({ where: { userId: user.id, deviceId: user.deviceId ?? null }, data: { isActive: false } });
+      return result;
+    })),
     reauthenticate: (user, password) => safeOperation(async () => {
       const current = await db.user.findUnique({ where: { id: user.id } });
       if (current?.role !== 'ADMIN' || !current.isActive || !await bcrypt.compare(password, current.passwordHash)) throw new ApiError(401, 'Reauthentication failed.');

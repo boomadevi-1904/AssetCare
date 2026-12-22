@@ -179,3 +179,33 @@ the archived MinIO SDK dependency path. No forced fix or dependency upgrade was
 applied. Runtime environment inputs contain infrastructure/security configuration
 only; account provisioning is still database/bootstrap/ADMIN managed. Actual
 hardware validation remains a separate acceptance requirement.
+
+
+## Current continuation security review (2026-12-22)
+
+Current software adds complete server-side business authorization, strict multipart
+limits/full image decoding/EXIF removal, current-session mutation checks, immutable
+submission UUID/fingerprint, conditional review/maintenance transitions, private
+backend image access, durable cleanup intents and transactional notification events.
+Local persistent data is UUID-owner-scoped; the previous transient photo sweeper
+cannot erase queued evidence. SQLite/photos are unencrypted and must not be
+marketed as protected from root/forensic access. Offline access uses an existing
+securely cached unexpired session with successful OS biometrics, never a PIN hash
+or locally minted JWT. Server revocation is detected only when online.
+
+Release cleartext remains disabled; the release template no longer uses debug
+signing. No release APK/signing/public deployment is authorized by this continuation.
+Push carries generic text and a notification ID only. Firebase keys remain external.
+
+Audit after the scoped mysql2 3.27.0 patch: **four findings (three high, one
+moderate)**, all in the preserved MinIO dependency path. Prisma 7.10.1 and Effect
+3.22.1 remain pinned. New compatible multipart/image/Firebase libraries were
+resolved and locked; no forced/major audit upgrade was applied. CI accepts only the
+explicit existing package/severity/advisory exceptions and reports an audit artifact.
+This remains a failing production audit. The archived source server's previously
+documented limitations remain; do not expose it publicly or use real sensitive data.
+
+The original Docker PostgreSQL reports a file I/O error and authenticated MinIO
+operations fail in this environment. No repair/reset/volume deletion was attempted.
+Isolated native SQL verification and mocked storage are not original data-integrity
+acceptance. See final-project-report.md for exact outcomes and disk constraints.

@@ -4,6 +4,7 @@ import { disconnectDatabase, readDatabaseUrl } from './config/database.js';
 import { readStorageConfig } from './config/storage.js';
 import { closeResources } from './services/shutdown.service.js';
 import { readAuthConfig } from './config/auth.js';
+import { startJobs } from './jobs/delivery.js';
 
 // Fail on invalid configuration, but remain live if a configured dependency is down.
 try {
@@ -19,6 +20,9 @@ try {
 const server = app.listen(env.port, env.host, () => {
   console.log(`AssetCare API listening at http://${env.host}:${env.port}`);
 });
+server.requestTimeout = 60000;
+server.headersTimeout = 10000;
+const stopJobs = startJobs();
 
 server.on('error', (error) => {
   console.error(`Unable to start AssetCare API: ${error.message}`);
@@ -29,9 +33,10 @@ let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
+  const jobsStopped = stopJobs();
   console.log(`Received ${signal}; closing AssetCare API.`);
   try {
-    await closeResources(server, disconnectDatabase);
+    await closeResources(server, async () => { await jobsStopped; await disconnectDatabase(); });
     console.log('HTTP server and database pool closed.');
     process.exit(0);
   } catch {

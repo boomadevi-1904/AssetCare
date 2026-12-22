@@ -77,3 +77,17 @@ tmp/
 # Private native inspection preparation artifacts.
 /mobile/preparation/
 /captured-photos/
+
+# Offline sidecars, diagnostic dumps and local audit output.
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+*.hprof
+/backend/audit.json
+/inspection-evidence/
+
+# Project-local tooling snapshots; never commit SDKs or build caches.
+/.tooling/
+
+# Exported app-private demo evidence, if copied into this repository.
+demo-inspections/
