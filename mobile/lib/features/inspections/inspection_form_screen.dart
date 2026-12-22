@@ -27,8 +27,9 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     super.initState();
     final prep = context.read<PreparationProvider>();
     final id = newSubmissionId();
+    final existing = widget.record ?? prep.inspection;
     record =
-        widget.record ??
+        existing ??
         LocalInspection(
           id: id,
           ownerId: context.read<AuthProvider>().user!.id,
@@ -39,10 +40,11 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
           },
           assetSnapshot: prep.asset == null ? null : assetJson(prep.asset!),
         );
+    if (widget.record == null) prep.inspection = record;
     remarks.text = record.payload['remarks'] as String? ?? '';
     condition = record.payload['condition'] as String?;
     maintenance = record.payload['maintenanceRequired'] == true;
-    if (widget.record == null) {
+    if (existing == null) {
       _location();
       if (prep.photoPath != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _importPhoto());
@@ -63,7 +65,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
   }
 
   Future<void> _work(Future<void> Function() action) async {
-    if (busy) return;
+    if (busy || !record.editable) return;
     setState(() {
       busy = true;
       error = null;
@@ -87,17 +89,20 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     if (prep.photoPath == null) return;
     final bytes = await prep.readPhoto();
     if (!mounted) return;
+    final checksum = sha256.convert(bytes).toString();
+    if (record.photoChecksums.contains(checksum)) {
+      error = 'This photo is already attached. Capture a new photo if needed.';
+      return;
+    }
     final name = await context.read<SyncProvider>().files.save(
       record.id,
       bytes,
     );
-    record.photoChecksums = [
-      ...record.photoChecksums,
-      sha256.convert(bytes).toString(),
-    ];
+    record.photoChecksums = [...record.photoChecksums, checksum];
     record.photos = [...record.photos, name];
+    if (!mounted) return;
     _update();
-    if (mounted) await context.read<SyncProvider>().save(record, queue: false);
+    await context.read<SyncProvider>().save(record, queue: false);
   });
   void _update() {
     record.payload.addAll({
@@ -133,6 +138,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
 
   @override
   void dispose() {
+    _update();
     remarks.dispose();
     super.dispose();
   }
@@ -221,9 +227,15 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
               ),
             ),
           OutlinedButton.icon(
-            onPressed: busy || prep.busy || record.photos.length >= 3
+            onPressed:
+                busy ||
+                    prep.busy ||
+                    !record.editable ||
+                    record.photos.length >= 3
                 ? null
                 : () async {
+                    await _save();
+                    if (!mounted || error != null) return;
                     await prep.removePhoto();
                     await prep.capturePhoto();
                     if (mounted && prep.photoPath != null) await _importPhoto();
@@ -231,6 +243,11 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
             icon: const Icon(Icons.camera_alt_outlined),
             label: Text('Capture evidence (${record.photos.length}/3)'),
           ),
+          if (prep.photoPath != null && record.photos.length < 3)
+            TextButton(
+              onPressed: busy || !record.editable ? null : _importPhoto,
+              child: const Text('Use prepared / recovered photo'),
+            ),
           Text(
             'GPS: ${record.payload['latitude'] ?? 'Not captured'}, ${record.payload['longitude'] ?? 'Not captured'}\nAccuracy: ${record.payload['locationAccuracy'] ?? '—'} m\nCaptured: ${record.payload['locationCapturedAt'] ?? '—'}',
           ),
@@ -289,6 +306,13 @@ class _InspectionReviewScreenState extends State<InspectionReviewScreen> {
       final saved = (await sync.store.records()).firstWhere(
         (r) => r.id == widget.record.id,
       );
+      if (!mounted) return;
+      // Persistent evidence is in a separate tree. Retire this transient capture
+      // so reopening preparation cannot accidentally create a second logical form.
+      final preparation = context.read<PreparationProvider>();
+      if (preparation.inspection?.id == widget.record.id) {
+        await preparation.discard();
+      }
       final resultMessage = saved.state == SyncState.synced
           ? 'Submitted successfully.'
           : saved.state == SyncState.actionRequired

@@ -103,7 +103,7 @@ class _AssetCareAppState extends State<AssetCareApp>
   void _clearProtectedImages() {
     final current = _auth.user == null
         ? null
-        : '${_auth.user!.id}-${_auth.generation}';
+        : '${_auth.user!.id}-${_auth.user!.roleLabel}-${_auth.generation}';
     if (_protectedIdentity != null && current != _protectedIdentity) {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
@@ -223,9 +223,13 @@ class _AssetCareAppState extends State<AssetCareApp>
           );
           if (auth.user != null) {
             final owner = auth.user!.id, generation = auth.generation;
-            if (_localOwner != owner || _localStore == null) {
-              _localOwner = owner;
-              _localStore = createInspectionStore(owner);
+            final cacheIdentity = '$owner-${auth.user!.roleLabel}';
+            if (_localOwner != cacheIdentity || _localStore == null) {
+              _localOwner = cacheIdentity;
+              _localStore = RoleScopedInspectionStore(
+                createInspectionStore(owner),
+                auth.user!.roleLabel,
+              );
             }
             final store = _localStore!;
             // This scope and the Navigator are discarded on logout/user change.

@@ -11,6 +11,7 @@ Map<String, dynamic> assetJson(Asset a) => {
   'location': a.location,
   'description': a.description,
   'isActive': a.isActive,
+  if (a.cachedAt != null) 'cachedAt': a.cachedAt!.toUtc().toIso8601String(),
 };
 
 class CachedAssetsApi extends AssetsApi {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/assets_provider.dart';
 import 'asset_detail_screen.dart';
+import '../services/cached_assets_api.dart';
 
 class AssetsScreen extends StatefulWidget {
   const AssetsScreen({super.key});
@@ -40,6 +41,12 @@ class _AssetsScreenState extends State<AssetsScreen> {
     };
     return Column(
       children: [
+        if (assets.api is CachedAssetsApi &&
+            (assets.api as CachedAssetsApi).usingCache)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('Cached assets · Connect to refresh availability.'),
+          ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

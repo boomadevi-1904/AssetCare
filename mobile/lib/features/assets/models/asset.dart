@@ -7,10 +7,12 @@ class Asset {
     required this.location,
     required this.isActive,
     this.description,
+    this.cachedAt,
   });
   final String id, assetCode, name, category, location;
   final String? description;
   final bool isActive;
+  final DateTime? cachedAt;
   factory Asset.fromJson(Map<String, dynamic> json) {
     if ([
           'id',
@@ -30,6 +32,7 @@ class Asset {
       location: json['location'] as String,
       isActive: json['isActive'] as bool,
       description: json['description'] as String?,
+      cachedAt: DateTime.tryParse(json['cachedAt'] as String? ?? ''),
     );
   }
 }

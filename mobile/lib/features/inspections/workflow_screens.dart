@@ -436,6 +436,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final admin = context.watch<AuthProvider>().user!.isAdmin, r = row;
+    final canChange = !busy && r?['_fromCache'] != true;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Record details'),
@@ -459,6 +460,15 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             ),
           ],
           if (r != null) ...[
+            if (r['_fromCache'] == true)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Cached details · Connect to refresh evidence and make changes.',
+                  ),
+                ),
+              ),
             Text(
               recordTitle(widget.kind, r),
               style: Theme.of(context).textTheme.headlineSmall,
@@ -470,18 +480,23 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               Text(
                 'Technician: ${(r['technician'] as Map?)?['name']}\nCondition: ${r['condition']}\nMaintenance required: ${r['maintenanceRequired']}\nRemarks: ${r['remarks']}\nGPS: ${r['latitude']}, ${r['longitude']}\nAccuracy: ${r['locationAccuracy'] ?? 'Legacy record: unavailable'} m\nLocation captured: ${r['locationCapturedAt'] ?? 'Unavailable'}\nInspected: ${r['inspectedAt']}\nSubmitted: ${r['submittedAt']}\nReviewer: ${(r['reviewer'] as Map?)?['name'] ?? 'Pending'}\nReview remarks: ${r['reviewRemarks'] ?? '—'}\nReviewed: ${r['reviewedAt'] ?? '—'}',
               ),
-              for (final a in r['attachments'] as List? ?? [])
-                AuthorizedPhoto(
-                  path:
-                      '/api/inspections/${r['id']}/attachments/${(a as Map)['id']}',
-                ),
+              if (r['_fromCache'] == true)
+                const Text(
+                  'Private server photos require a connection. Retained local evidence is available in Synchronization Center.',
+                )
+              else
+                for (final a in r['attachments'] as List? ?? [])
+                  AuthorizedPhoto(
+                    path:
+                        '/api/inspections/${r['id']}/attachments/${(a as Map)['id']}',
+                  ),
               if (admin && r['status'] == 'PENDING') ...[
                 FilledButton(
-                  onPressed: busy ? null : () => _action('approve'),
+                  onPressed: !canChange ? null : () => _action('approve'),
                   child: const Text('Approve inspection'),
                 ),
                 OutlinedButton(
-                  onPressed: busy
+                  onPressed: !canChange
                       ? null
                       : () => _action('reject', remarksRequired: true),
                   child: const Text('Reject inspection'),
@@ -489,7 +504,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               ],
               if (admin && r['maintenanceRequired'] == true)
                 OutlinedButton(
-                  onPressed: busy
+                  onPressed: !canChange
                       ? null
                       : () => Navigator.push<void>(
                           context,
@@ -505,19 +520,19 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
               ),
               if (!admin && r['status'] == 'OPEN')
                 FilledButton(
-                  onPressed: busy ? null : () => _action('start'),
+                  onPressed: !canChange ? null : () => _action('start'),
                   child: const Text('Start work'),
                 ),
               if (!admin && r['status'] == 'IN_PROGRESS')
                 FilledButton(
-                  onPressed: busy
+                  onPressed: !canChange
                       ? null
                       : () => _action('complete', remarksRequired: true),
                   child: const Text('Complete work'),
                 ),
               if (admin && r['status'] == 'OPEN')
                 OutlinedButton(
-                  onPressed: busy
+                  onPressed: !canChange
                       ? null
                       : () async {
                           await Navigator.push<void>(
@@ -532,7 +547,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
                 ),
               if (admin && ['OPEN', 'IN_PROGRESS'].contains(r['status']))
                 OutlinedButton(
-                  onPressed: busy
+                  onPressed: !canChange
                       ? null
                       : () => _action('cancel', remarksRequired: true),
                   child: const Text('Cancel maintenance'),

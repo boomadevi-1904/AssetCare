@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/native/draft_storage.dart';
 import '../../core/native/native_services.dart';
 import '../assets/models/asset.dart';
+import '../../core/database/local_record.dart';
 
 class PreparationProvider extends ChangeNotifier {
   PreparationProvider(
@@ -36,6 +37,7 @@ class PreparationProvider extends ChangeNotifier {
   final LocationService location;
   final DraftStorage storage;
   Asset? asset;
+  LocalInspection? inspection;
   String? photoPath, originalFilename, mimeType, error;
   DateTime? capturedAt;
   int? photoSize;
@@ -43,6 +45,7 @@ class PreparationProvider extends ChangeNotifier {
   bool busy = false, _disposed = false;
   bool get hasDraft => asset != null || photoPath != null || position != null;
   void select(Asset value) {
+    if (asset?.id != value.id) inspection = null;
     asset = value;
     notifyListeners();
   }
@@ -114,6 +117,7 @@ class PreparationProvider extends ChangeNotifier {
     await storage.clear(_scope);
     if (_disposed) return;
     asset = null;
+    inspection = null;
     photoPath = null;
     position = null;
     originalFilename = null;

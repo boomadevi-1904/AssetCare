@@ -3,6 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart';
+import 'package:assetcare/features/assets/models/asset.dart';
+import 'package:assetcare/features/assets/services/cached_assets_api.dart';
+import 'package:assetcare/features/inspections/workflow_repository.dart';
+
+import 'helpers/fake_day2_apis.dart' as helpers;
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:assetcare/core/database/local_record.dart';
 import 'package:assetcare/core/database/local_store_io.dart';
@@ -34,6 +41,41 @@ LocalInspection record({SyncState state = SyncState.queued}) {
       'inspectedAt': DateTime.now().toUtc().toIso8601String(),
     },
   );
+}
+
+class OfflineAssets extends helpers.FakeAssetsApi {
+  @override
+  Future<Asset> detail(String id) async {
+    if (this.fail) throw const ApiFailure('Offline fixture');
+    return super.detail(id);
+  }
+
+  @override
+  Future<Asset> byCode(String code) async {
+    if (this.fail) throw const ApiFailure('Offline fixture');
+    return super.byCode(code);
+  }
+}
+
+class DetailGateway extends ApiGateway {
+  DetailGateway() : super(Dio());
+  ApiFailure? failure;
+  @override
+  Future<Map<String, dynamic>> request(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? query,
+  }) async {
+    if (failure != null) throw failure!;
+    return {
+      'inspection': {
+        'id': 'cached-inspection',
+        'technicianId': owner,
+        'status': 'PENDING',
+      },
+    };
+  }
 }
 
 class Files extends EvidenceFiles {
@@ -368,5 +410,59 @@ void main() {
     await done.future.timeout(const Duration(seconds: 2));
     expect(api.submissions, 2);
     worker.dispose();
+  });
+  test('offline assets are explicitly cached, owner-scoped and never fabricated for unknown QR codes', () async {
+    final remote = OfflineAssets(), store = MemoryInspectionStore(owner);
+    final api = CachedAssetsApi(remote, store);
+    expect((await api.list()).assets.single.cachedAt, isNull);
+    remote.fail = true;
+    expect((await api.list()).assets.single.cachedAt, isNotNull);
+    expect((await api.byCode(helpers.testAsset.assetCode)).cachedAt, isNotNull);
+    await expectLater(api.byCode('UNKNOWN-QR'), throwsA(isA<ApiFailure>()));
+    expect(
+      (await CachedAssetsApi(
+        remote,
+        MemoryInspectionStore(other),
+      ).list()).assets,
+      isEmpty,
+    );
+  });
+  test('cached record detail never crosses owner or confirmed-authentication boundaries', () async {
+    final api = DetailGateway(),
+        repository = WorkflowRepository(api, MemoryInspectionStore(owner));
+    await repository.detail(RecordKind.inspections, 'cached-inspection');
+    api.failure = const ApiFailure('Offline fixture');
+    expect(
+      (await repository.detail(
+        RecordKind.inspections,
+        'cached-inspection',
+      ))['_fromCache'],
+      true,
+    );
+    await expectLater(
+      WorkflowRepository(
+        api,
+        MemoryInspectionStore(other),
+      ).detail(RecordKind.inspections, 'cached-inspection'),
+      throwsA(isA<ApiFailure>()),
+    );
+    api.failure = const ApiFailure('Revoked fixture', status: 401);
+    await expectLater(
+      repository.detail(RecordKind.inspections, 'cached-inspection'),
+      throwsA(isA<ApiFailure>()),
+    );
+  });
+  test('role-specific caches cannot expose former ADMIN data while pending owner work is retained', () async {
+    final base = MemoryInspectionStore(owner);
+    final admin = RoleScopedInspectionStore(base, 'ADMIN'),
+        tech = RoleScopedInspectionStore(base, 'TECHNICIAN');
+    await admin.cache('inspections', 'other-inspection', {
+      'id': 'other-inspection',
+      'technicianId': other,
+    });
+    await admin.put(record(state: SyncState.draft));
+    expect(await tech.cached('inspections'), isEmpty);
+    expect((await tech.records()).single.ownerId, owner);
+    expect((await admin.cached('inspections')).single['technicianId'], other);
   });
 }

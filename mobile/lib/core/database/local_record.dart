@@ -93,6 +93,34 @@ abstract class InspectionStore {
   Future<List<Map<String, dynamic>>> cached(String kind);
 }
 
+// Pending work remains owned by the stable user UUID, while previously
+// privileged cached screens never become a technician cache after a role change.
+class RoleScopedInspectionStore implements InspectionStore {
+  RoleScopedInspectionStore(this.delegate, this.role) {
+    if (!['ADMIN', 'TECHNICIAN'].contains(role)) {
+      throw ArgumentError('Invalid cache role.');
+    }
+  }
+  final InspectionStore delegate;
+  final String role;
+  @override
+  String get ownerId => delegate.ownerId;
+  @override
+  bool get persistent => delegate.persistent;
+  @override
+  Future<List<LocalInspection>> records() => delegate.records();
+  @override
+  Future<void> put(LocalInspection record) => delegate.put(record);
+  @override
+  Future<void> remove(String id) => delegate.remove(id);
+  @override
+  Future<void> cache(String kind, String key, Map<String, dynamic> value) =>
+      delegate.cache('$role:$kind', key, value);
+  @override
+  Future<List<Map<String, dynamic>>> cached(String kind) =>
+      delegate.cached('$role:$kind');
+}
+
 class MemoryInspectionStore implements InspectionStore {
   MemoryInspectionStore(this.ownerId);
   @override

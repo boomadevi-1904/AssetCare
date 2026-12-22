@@ -197,6 +197,20 @@ class _DashboardShellState extends State<DashboardShell>
         Wrap(
           spacing: 8,
           children: [
+            if (user.isAdmin)
+              OutlinedButton.icon(
+                onPressed: () => _open(
+                  Scaffold(
+                    appBar: AppBar(title: const Text('Reports')),
+                    body: const SingleChildScrollView(
+                      padding: EdgeInsets.all(24),
+                      child: BusinessOverview(),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.bar_chart),
+                label: const Text('Reports'),
+              ),
             OutlinedButton.icon(
               onPressed: () =>
                   _open(const RecordsScreen(kind: RecordKind.inspections)),

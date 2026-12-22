@@ -57,7 +57,18 @@ class WorkflowRepository {
 
   Future<Map<String, dynamic>> detail(RecordKind kind, String id) async {
     final key = kind == RecordKind.inspections ? 'inspection' : 'maintenance';
-    final response = await api.request('/api/${kind.name}/$id');
-    return response[key] as Map<String, dynamic>;
+    try {
+      final response = await api.request('/api/${kind.name}/$id');
+      final record = response[key] as Map<String, dynamic>;
+      await store.cache(kind.name, id, record);
+      return record;
+    } on ApiFailure catch (error) {
+      if (error.status != null && error.status != 503) rethrow;
+      final record = (await store.cached(kind.name))
+          .where((r) => r['id'] == id)
+          .firstOrNull;
+      if (record == null) rethrow;
+      return {...record, '_fromCache': true};
+    }
   }
 }

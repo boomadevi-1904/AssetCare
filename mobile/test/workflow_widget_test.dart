@@ -124,6 +124,7 @@ Future<void> show(
   bool admin = true,
   Gateway? gateway,
   SyncProvider? worker,
+  LocalInspection? preparedRecord,
 }) async {
   final api = gateway ?? Gateway();
   final auth = AuthProvider(FakeAuthApi(), MemoryTokenStore())
@@ -148,6 +149,7 @@ Future<void> show(
     storage: TransientStorage(),
     recoverOnStart: false,
   )..select(testAsset);
+  prep.inspection = preparedRecord;
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -239,7 +241,32 @@ void main() {
   testWidgets(
     'incomplete inspection can save draft but review requires photo and GPS',
     (tester) async {
-      await show(tester, const InspectionFormScreen(), admin: false);
+      final store = MemoryInspectionStore(fixtures.owner);
+      final worker = SyncProvider(
+        store: store,
+        transport: fixtures.Transport(),
+        files: PreviewFiles(),
+        authorized: () => true,
+        listenConnectivity: false,
+      );
+      await show(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(builder: (_) => const InspectionFormScreen()),
+              ),
+              child: const Text('Open form'),
+            ),
+          ),
+        ),
+        admin: false,
+        worker: worker,
+      );
+      await tester.tap(find.text('Open form'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Review inspection'),
         300,
@@ -255,6 +282,19 @@ void main() {
       await tester.tap(find.text('Save incomplete draft'));
       await tester.pumpAndSettle();
       expect(find.text('Saved as draft.'), findsOneWidget);
+      final original = (await store.records()).single.id;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open form'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Save incomplete draft'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Save incomplete draft'));
+      await tester.pumpAndSettle();
+      expect((await store.records()).single.id, original);
     },
   );
   testWidgets(
@@ -288,6 +328,7 @@ void main() {
         ),
         admin: false,
         worker: worker,
+        preparedRecord: row,
       );
       await tester.tap(find.text('Open review'));
       await tester.pumpAndSettle();
@@ -301,6 +342,13 @@ void main() {
       await tester.pumpAndSettle();
       expect((await store.records()).single.state, SyncState.queued);
       expect(api.submissions, 0);
+      expect(
+        tester
+            .element(find.text('Open review'))
+            .read<PreparationProvider>()
+            .hasDraft,
+        false,
+      );
       expect(
         find.text('Saved offline. Waiting for synchronization.'),
         findsOneWidget,
