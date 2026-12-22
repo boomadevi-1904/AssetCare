@@ -1,20 +1,21 @@
 # AssetCare Flutter
 
-One green-and-white Provider/Dio Flutter app for ADMIN and TECHNICIAN. ADMIN uses
-email/password and manages assets/technicians. Technician uses activation, device
-registration and a six-digit PIN; optional local biometrics unlock a valid session.
-Home/Assets/Technicians/Profile for ADMIN, Home/Assets/Scan/Profile for technicians.
-No public registration, inspection submission, upload, offline sync or FCM.
+One Material 3 Provider/Dio application with ADMIN and TECHNICIAN screens.
+The current candidate adds inspection form/review/history, maintenance,
+notifications and user-scoped SQLite foreground synchronization. Android uses
+secure sessions/private photos; Chrome is an online development client with
+memory-only sessions. Firebase is optional and requires legitimate setup.
 
 ```sh
 flutter pub get
+dart format lib test tool
 flutter analyze
-flutter test
+flutter test --concurrency=1
 flutter run -d chrome --web-port=5173 --dart-define=API_BASE_URL=http://127.0.0.1:5000
 flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+flutter build web --no-wasm-dry-run --dart-define=API_BASE_URL=http://127.0.0.1:5000
 ```
 
-Android uses secure storage; web sessions are memory-only and technician activation
-is Android-only. See ../docs/setup.md, authentication.md, native-features.md and
-day3-report.md for setup, exact phone commands, permission behavior and actual
-verification limits. Automated native fakes are not hardware verification.
+See ../docs/setup.md, offline-sync.md, firebase-setup.md and android-testing.md.
+Actual results and blocked acceptance checks are in final-project-report.md.
+A debug build is not a production release; do not clear pending application data.

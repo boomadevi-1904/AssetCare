@@ -174,3 +174,42 @@ PreparationProvider owns a user-and-scope-specific private photo namespace and
 in-memory draft. Scan and active asset detail reuse existing lookup APIs. No
 inspection submission, upload, review, offline database or FCM implementation is
 introduced. See authentication.md and native-features.md for limitations.
+
+
+## Current business continuation
+
+WHAT: the existing Provider/Dio and modular Express application now includes
+inspection/review, maintenance, durable local work and optional delivery adapters.
+WHY: each failure boundary needs its own durable state and authorization.
+HOW: session-scoped providers own client state; repositories wrap network/cache;
+SQLite documents and private files persist independently of transient preparation.
+Express controllers validate HTTP, services enforce business state, Prisma owns
+relational transactions, MinIO owns bytes, and an outbox bridges optional push.
+
+```mermaid
+flowchart TD
+  A[Android Flutter app] --> S[AuthProvider and session-scoped services]
+  C[Chrome development client] --> S
+  S --> D[Dio: configured backend only, no redirects]
+  S --> L[Owner-scoped SQLite and private files on Android]
+  S --> K[OS secure storage and local biometric gate]
+  D --> E[Express auth, validation and role middleware]
+  E --> B[Inspection, maintenance, asset and notification services]
+  B --> P[One Prisma PostgreSQL pool]
+  B --> M[One private MinIO service]
+  P --> O[Durable notification outbox and object cleanup intents]
+  O --> J[Bounded foreground server jobs]
+  J --> F[Optional Firebase Admin SDK]
+  F --> N[Generic Android push reminder]
+```
+
+New folders: backend/src/jobs, workflow services/controllers/routes/validation;
+mobile/lib/core/database and storage; features/inspections, maintenance,
+notifications, synchronization and settings. Existing auth/assets/native services
+and screen navigation remain in place. New protected screens live under the same
+Navigator/provider identity and disappear on logout or user change. Push taps open
+the notification center only after session access; related APIs recheck ownership.
+
+The localhost system remains a learning candidate. Docker storage I/O, hardware,
+real FCM, supported production storage, HTTPS and release signing must not be
+confused with passing isolated software tests. See final-project-report.md.

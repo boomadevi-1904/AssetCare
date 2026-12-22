@@ -184,3 +184,77 @@ User-row FOR UPDATE locking serializes activation and account/device changes;
 activation, replacement and session issuance are transactional. Failed PIN/code
 counters commit before an error is raised, preventing accidental rollback of
 security state. Original sample assets and inspection relationships are unchanged.
+
+
+## Current inspection and maintenance schema
+
+Migration 20261222000100_inspection_workflow is additive. It preserves the first
+two migrations and all prior identities/assets/evidence. New inspection fields:
+requestFingerprint, locationAccuracy, locationCapturedAt, inspectedAt and
+submittedAt. Legacy chronology is backfilled from createdAt; missing historical
+accuracy/capture metadata stays null and is displayed as unavailable. New API
+submissions require complete photo/GPS evidence. Attachment adds original checksum.
+
+MaintenanceRequest references asset, optional unique inspection, assignee and
+creator with restrictive history FKs. Priority is LOW/MEDIUM/HIGH; state is
+OPEN/IN_PROGRESS/COMPLETED/CANCELLED. Completion/cancellation constraints require
+meaningful remarks and consistent completedAt. API conditional updates enforce
+transitions and assignment ownership. Open work alone can be edited/reassigned.
+Notification adds type, unique eventKey, maintenance link and readAt. DeviceToken
+adds registered-device association and active state. ObjectCleanup persists exact
+uncommitted object reservations; NotificationOutbox has one row per notification,
+lease, attempts, next availability and deliveredAt. Appropriate owner/state/time,
+FK and uniqueness indexes support these queries without downloading full datasets.
+
+```mermaid
+erDiagram
+  User ||--o{ RegisteredDevice : registers
+  User ||--o{ ActivationChallenge : activates
+  User ||--o{ Session : authenticates
+  RegisteredDevice o|--o{ Session : binds
+  User ||--o{ SecurityAudit : actor_and_target
+  User ||--o{ Inspection : submits_or_reviews
+  Asset ||--o{ Inspection : inspected
+  Inspection ||--o{ Attachment : stores_metadata
+  Asset ||--o{ MaintenanceRequest : requires
+  Inspection o|--o| MaintenanceRequest : creates_once
+  User ||--o{ MaintenanceRequest : assigned_or_created
+  User ||--o{ Notification : receives
+  Inspection o|--o{ Notification : relates
+  MaintenanceRequest o|--o{ Notification : relates
+  Notification ||--o| NotificationOutbox : delivers
+  User ||--o{ DeviceToken : push_target
+  RegisteredDevice o|--o{ DeviceToken : binds_push
+  ObjectCleanup {
+    string objectKey PK
+    datetime eligibleAt
+    datetime createdAt
+  }
+  Inspection {
+    uuid id PK
+    uuid clientSubmissionId UK
+    uuid assetId FK
+    uuid technicianId FK
+    string requestFingerprint
+    string condition
+    string status
+    datetime inspectedAt
+    datetime submittedAt
+  }
+  MaintenanceRequest {
+    uuid id PK
+    uuid inspectionId UK
+    uuid assetId FK
+    uuid assignedTechnicianId FK
+    uuid createdById FK
+    string priority
+    string status
+    datetime completedAt
+  }
+```
+
+ObjectCleanup deliberately has no FK to uncommitted inspections. Each exact key
+is server-generated, and the reconciler checks committed Attachment references
+before deletion. No server object inventory sweep or database reset is used.
+The authoritative schema is backend/prisma/schema.prisma; migrations also preserve
+manual SQL checks and the partial unique active-device index from Day 3.
