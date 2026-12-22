@@ -1,181 +1,199 @@
-# AssetCare standalone demo delivery report
+# AssetCare final standalone demo closure report
 
-Date: 2026-12-22. Version: **0.3.0+3**. Feature branch:
-`feat/complete-assetcare-mvp`. This report replaces the current delivery summary;
-the previous full-stack report is preserved at
-[checkpoints/fullstack-report-pre-demo-2026-12-22.md](checkpoints/fullstack-report-pre-demo-2026-12-22.md).
+**Standalone demo: complete and user-accepted. GitHub delivery: blocked.**
+Version **0.3.0+3**, application **com.assetcare.assetcare.demo**. The existing APK
+was built, installed and manually tested by the user. The user reports **28/28
+physical checks passed**, including the complete workflow in airplane mode.
+Codex independently inspected the APK file and signature; it did not independently
+perform the phone tests. No feature, dependency or application source was changed
+and no APK was rebuilt during this documentation-only closure.
 
-## Delivery status
+## Final acceptance and attribution
 
-**Source implementation is available; APK delivery is blocked by the execution
-sandbox. The demo is not yet accepted as an installable deliverable.** No phone or
-emulator is required to complete development, but this sandbox forbids Gradle's
-normal local IPC socket. A single final APK attempt failed before compilation.
+| Check | Final result | Evidence source |
+| --- | --- | --- |
+| Flutter analysis | Passed | User's final normal-Terminal result |
+| Standard Flutter tests | 101 passed, 1 skipped | User's final normal-Terminal summary |
+| Android demo APK build | Successful; 159.2 seconds | User report; existing APK independently verified |
+| APK downloaded / installed | Passed | User-performed Vivo acceptance |
+| Physical standalone workflow | 28/28 passed | Complete user report in physical-device-testing.md |
+| Airplane-mode workflow | Passed without backend | User-performed acceptance |
+| Existing APK metadata/checksum/debug signature | Independently verified | Codex read-only local Android tools and SHA-256 |
+| GitHub remote HEAD / latest Actions | Unverified | Connectivity failures described below |
 
-| Acceptance item | Actual status |
-| --- | --- |
-| Offline demo startup and ADMIN login | Passed in demo-defined headless widget test with a real temporary SQLite database and memory secure-store substitute |
-| Technician activation/PIN/reset/deactivation | Implemented; focused provider/SQLite tests passed |
-| Assets, QR generation/local lookup and dashboard counts | Implemented; automated tests passed |
-| Local inspections, private photos, persistence and role changes | Implemented; real temporary SQLite/filesystem tests passed |
-| ADMIN approval/rejection visible to technician | Implemented; history/notification/restart tests passed |
-| Camera/scanner/GPS/biometrics/Android secure storage on Vivo | Physical acceptance pending; no native success claimed |
-| Flutter formatting and analysis | Passed on final candidate source; no lint suppressions |
-| Standard flutter test | Command attempted; sandbox denied its 127.0.0.1:0 harness socket before assertions |
-| Alternate headless verification | 100 tests passed in separate serial processes (86 existing + 14 demo); two APP_MODE=demo startup checks passed; final focused demo checks rerun after idempotency review |
-| Android APK | Not generated; Gradle FileLockContentionHandler socket denied by sandbox |
-| APK size/checksum/signature/target SDK | Not available until an APK exists; not inferred from source |
-| Intended compatibility/package | ARM64, minimum Android API 24 by configuration, com.assetcare.assetcare.demo, debug signing; binary verification pending |
-| GitHub | Shell DNS resolution failed with credential helpers/prompts disabled; connected route not yet confirmed |
-| Existing full-stack implementation | Preserved; no backend, database, Docker, MinIO or Firebase recovery work performed |
+The full 28-item acceptance report is
+[physical-device-testing.md](physical-device-testing.md). It is neither a new
+Codex hardware test run nor evidence of unlisted physical negative-case tests.
+Exact Vivo model/OS and a separate test timestamp were not provided.
 
-## Implementation
+The skipped standard-suite test is the source-gated demo widget test
+`demo starts offline, labels mode and opens local admin dashboard` in
+`mobile/test/demo_startup_test.dart` (`skip: !AppMode.demo`). It is expected to be
+skipped when the suite uses default fullstack mode. Source confirms this explicit
+skip; the final per-test Terminal log was not supplied. Its explicit future test
+command is `flutter test --concurrency=1 --dart-define=APP_MODE=demo test/demo_startup_test.dart`.
+No new run of that command is claimed. Historical Codex verification of 100 serial
+headless tests and two demo-defined startup checks remains separate evidence.
 
-The app reuses the existing Provider/Dio screen contracts through `DemoGateway`.
-`APP_MODE=demo` selects local services before any Firebase initialization. It
-opens `assetcare-demo-v1.db`, seeds three sample assets once in the initial schema
-transaction and uses a private `demo-inspections` evidence tree. Normal full-stack
-mode still selects the existing API, caches, native services and server workflows.
-
-Demo sessions are opaque local credentials, not JWTs. Android secure storage
-holds namespaced local session/device data, activation/grant secrets and salted
-PIN verifiers. No technician is provisioned through an environment variable and
-no plaintext PIN enters ordinary SQLite. Five wrong PIN attempts persist a
-five-minute lockout; ADMIN can reset/unlock after demo-password confirmation.
-
-Technicians and ADMIN share SQLite business records. Every local operation checks
-the authenticated role; technicians see their own inspections and notifications,
-active assets only, and cannot manage accounts/assets or review inspections.
-Committed identifiers reject different evidence and foreign ownership. Submission
-and ADMIN notification, and review and technician notification, each commit in one
-SQLite transaction. Captured photos are copied privately before submission and
-remain referenced after logout/restart/review. Submitted demo photos cannot be
-discarded from the local drafts screen.
-
-The existing real native integrations remain in use. GPS is optional only for
-demo: absent location is clearly displayed; partial/invalid location is rejected.
-No random coordinates, fake scan results, simulated camera capture or fake
-biometric success were added. SQLite/files are not application-encrypted; Android
-app isolation and disabled backups apply. Real device behavior is still pending.
-
-The demo has its own Android package ID/label, database, secure keys and photo
-namespace. The same Dart define selects the Android package, preventing a demo
-installation from replacing the original full-stack app. A permanent Demo Mode
-banner identifies local records. Server diagnostics/sync, Firebase setup,
-maintenance workflow and push actions are hidden in demo. Local in-app events are
-sufficient. The maintenance-required inspection flag remains available.
-
-## Verification evidence and constraints
-
-Installed Flutter 3.50.2 / Dart 3.14.2 and existing dependencies were reused. No
-packages/global development tools were installed, upgraded or removed.
-
-The restricted runner initially denied writes to the shared SDK cache. Ignored
-APFS copy-on-write snapshots under `.tooling/flutter` and `.tooling/gradle` let
-normal tooling use project-contained caches without changing shared SDK/Gradle
-files. Per-command XDG_CONFIG_HOME and analytics suppression kept tool state in
-the repository. No shell/global environment configuration was modified.
-
-`flutter analyze --no-pub` and Dart format checks run normally using that snapshot.
-The standard test runner and Gradle both require local sockets forbidden by this
-sandbox. The test command is therefore recorded as blocked, not passed. A
-headless Flutter engine can execute tests with VM service/networking disabled.
-Temporary bootstraps used the installed test framework and ran each test file in
-a separate process, serially. SQLite and private-file assertions used real
-repository-independent temporary directories. Native/session fixtures remained
-mocked or in memory. The final per-file run passed 100 tests; demo startup also
-passed two checks with `APP_MODE=demo`. An earlier aggregate-process attempt
-caused shared static state between test files and was stopped; it is not a pass.
-
-A fixture retaining a closed SQLite connection after reopening was fixed. A
-subsequent role-isolation review added a foreign submission-ID regression; the
-focused demo suite passed again. Temporary headless bootstraps/logs are ignored
-under `mobile/build/headless/`. Android manifest XML parses and the packaging
-script compiles, but those checks do not validate an Android binary.
-
-The APK attempt used debug signing/ARM64/demo/no-pub and the existing Android
-configuration. Gradle failed in approximately two seconds with:
+## Preserved and verified final APK
 
 ```text
-Could not create service of type FileLockContentionHandler
-java.net.SocketException: Operation not permitted
+/Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-No build retry, emulator, connected phone, ADB reverse, USB debugging, backend
-server, Docker repair or storage cleanup was attempted. Free space started at
-23 GiB and is approximately 21 GiB after project-contained test/tool artifacts.
-No Keychain files or credential stores were accessed, no security commands were
-executed, and no system settings or unrelated caches were modified. No authentication or system-permission prompt occurred.
+| Field | Verified value |
+| --- | --- |
+| Filename | app-debug.apk |
+| Label | AssetCare Demo |
+| Application ID | com.assetcare.assetcare.demo |
+| Version name / code | 0.3.0 / 3 |
+| Exact size | 122,021,853 bytes |
+| Binary / decimal size | 116.369 MiB / 122.022 MB |
+| User-reported rounded size | 116 MB |
+| Minimum / target / compile API | 24 / 36 / 37 |
+| Build mode | Debuggable |
+| Flutter runtime ABI | arm64-v8a; lib/arm64-v8a/libflutter.so exists |
+| Additional native directories | armeabi-v7a and x86_64 plugin libraries; no Flutter engine there |
+| Signature | Valid APK signature scheme v2; one signer |
+| Signer DN | C=US, O=Android, CN=Android Debug |
+| Native Firebase initializer | FirebaseInitProvider android:enabled=false in compiled manifest |
 
-## How to finish APK delivery
+APK SHA-256:
 
-Use a host that permits normal Flutter/Gradle IPC, or connect GitHub so the
-prepared workflow can verify and build remotely. This is the remaining external
-execution prerequisite; the absence of a phone is not a blocker.
+```text
+965f001dd8c024567eb79d756494243571d8b4be034c2d13edc5378c1085e617
+```
+
+Signer certificate SHA-256 (public certificate fingerprint, not a private key):
+
+```text
+94d21b77e1689c3b3bcc0750b3f3579a745693cc1d99c7146055f2588818a8e9
+```
+
+Codex used the existing Android build-tools 36.0.0 `aapt dump badging`, `aapt dump
+xmltree`, `apksigner verify --verbose --print-certs`, Python SHA-256 and ZIP listing.
+No signing/key-generation operation occurred. The accepted file remains at its
+original path; no duplicate binary, cache cleanup or rebuild was needed. ARM64
+Android API 24/7.0 or later is the runtime requirement; success on every device is
+not implied by minimum SDK or bundled plugin ABI directories. Actual device
+acceptance is the user's reported Vivo result.
+
+The last implementation commit before this closure is
+`3c4895744e631d76b393b7e05e50978f9fa5c930` (Base64 Gradle script correction).
+The tree was clean at closure start. No binary-embedded Git commit stamp was
+asserted; the artifact was supplied/identified by the user and its final checksum
+was measured independently. Documentation commits do not change that executable.
+
+## Completed application scope
+
+ADMIN can log in, view real local dashboard statistics, create/manage technicians,
+issue activation/reset codes, manage assets/QR codes, view inspection photos and
+approve or reject inspections. Technicians activate with phone/code, set a
+six-digit PIN, log in with PIN, optionally unlock an existing session with real
+biometrics, browse/scan assets, capture photos/GPS when available, submit locally,
+view history/status and read persistent in-app notifications. Missing GPS is
+explicitly represented and does not prevent a demo inspection. Records/photos
+persist through restart and role switching. The listed physical checks are all
+accepted by the user; remaining lifecycle controls also retain their automated
+implementation evidence without inventing extra physical passes.
+
+The installed demo needs no server, PostgreSQL, MinIO, Docker, Firebase, internet,
+USB connection or Mac. The green/white Material UI and existing native integrations
+are retained, with a visible Demo Mode label and hidden server-only actions.
+
+## Architecture and data
+
+`APP_MODE=demo` selects the existing screens/Provider state with `DemoGateway` and
+a local submission adapter. SQLite `assetcare-demo-v1.db` stores the shared local
+business records, seeded once. Photos are persisted in the application-private
+`demo-inspections/<owner>/<submission>/` tree. Android secure storage uses separate
+`assetcare.demo.*` keys for local authentication/device data. Local sessions are
+opaque credentials, not server-issued JWTs. No environment-provisioned technician
+or fake native success is introduced.
+
+Role/owner checks protect local mutations and access to history/photos/notifications.
+Submission plus ADMIN notification, and review plus technician notification, use
+SQLite transactions. Stable identifiers and private-photo checksums preserve
+retry identity. Full-stack mode remains the default separate package
+`com.assetcare.assetcare`, with its original SQLite/cache/photo/secure-key scope.
+Existing Express/PostgreSQL/MinIO/Firebase/sync implementations remain preserved.
+See [demo-mode.md](demo-mode.md) and the README architecture diagram.
+
+## Credentials, transfer and screenshots
+
+Demo-only ADMIN: **admin@assetcare.demo / DemoAdmin@123**. These are intentionally
+public learning credentials and are not the original server administrator's
+password. ADMIN creates technicians inside the app; the technician uses a local
+activation code and chooses a PIN. No default technician PIN is documented.
+
+Transfer the accepted APK through a trusted private Google Drive/file transfer;
+on the Vivo open it and follow Android's normal installation prompts. No USB
+or Mac connection is needed. A future GitHub artifact must first be verified as
+belonging to a successful matching run and commit. Open the local folder with:
 
 ```sh
-cd /Users/grootan/Documents/Flutter/AssetCare/mobile
-dart format --output=none --set-exit-if-changed lib test tool
-flutter analyze
-flutter test --concurrency=1
-flutter test --concurrency=1 --dart-define=APP_MODE=demo test/demo_startup_test.dart
-df -h .
-flutter build apk --debug --target-platform android-arm64 --dart-define=APP_MODE=demo
-python3 tool/package_apk.py --mode demo
 open /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk
 ```
 
-Expected APK after success:
-`/Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk/app-debug.apk`.
-**That file does not exist at this checkpoint.** `package_apk.py` verifies actual
-identity/version, ARM64 ABI, debug mode, compatibility and signing with installed
-Android tools, then packages a named APK, metadata and SHA-256. No production
-release signing is introduced. The workflow runs standard checks before the
-build and uploads a commit-specific artifact retained for 14 days. Its source
-configuration has not yet run remotely.
+Screenshot instructions are in [README.md](../README.md#screenshots). No screenshots
+were generated or submitted as acceptance evidence during closure. Use sample
+records and sanitized UI images only; raw private inspection photos, identifiers,
+activation codes, PINs and exact GPS/company information do not belong in Git.
 
-## Credentials, installation and phone acceptance
+## GitHub delivery and remaining blocker
 
-Demo ADMIN: **admin@assetcare.demo / DemoAdmin@123**. These intentionally public
-learning credentials are displayed in demo login and are unrelated to the server
-administrator. ADMIN creates technicians locally and issues their one-time codes;
-technicians choose their own six-digit PIN. One current technician registration
-is retained in the shared app; another technician activation replaces it, and
-switching back requires a new ADMIN code. All business records remain intact.
+- Repository: https://github.com/boomadevi-1904/AssetCare.git
+- Branch: feat/complete-assetcare-mvp; no main merge or force push.
+- Closure-start HEAD: 3c4895744e631d76b393b7e05e50978f9fa5c930.
+- Cached upstream: 7e70e2695cd26d3ccbab97a8014dd92a7bfc4bd4; seven local commits
+  ahead at closure start. This cached ref is not a freshly verified remote HEAD.
+- Connectivity probe: `curl --head --max-time 15 --silent --show-error https://github.com`
+  returned `curl: (6) Could not resolve host: github.com`.
+- Read-only public GitHub API/branch/Actions lookups were inaccessible through the
+  available web tool. Remote commit and latest Actions status cannot be verified.
+- Git reports credential helper osxkeychain. That setting was read, not changed;
+  the helper was not invoked and no Keychain/credential files were accessed.
+  GH_TOKEN/GITHUB_TOKEN were not set (presence only checked, no values printed).
+- No push or authentication was attempted during this closure because connectivity
+  failed and the available credential helper conflicts with the no-Keychain rule.
+  This is not a new authentication failure or a successful publication claim.
+- All local implementation and final documentation commits are preserved. Use
+  `git log -1 --oneline` for the final closure commit; the final user-facing report
+  includes its actual hash after committing. No automatic main merge is allowed.
 
-Transfer only the verified new APK via Google Drive or a successful matching
-GitHub Actions artifact. Extract artifact ZIPs before transferring. Install on the
-Vivo with Android's normal install prompts; no Mac/USB/server connection is needed.
-The complete airplane-mode workflow, role-switch/restart/photo/review checklist is
-in [demo-mode.md](demo-mode.md). **Every physical checklist item remains pending**
-until the user verifies it. A passing automated test is not physical acceptance.
+Existing Actions definitions remain preserved, not newly verified. One known
+optional CI packaging limitation was found by reading `mobile/tool/package_apk.py`:
+it asserts the entire archive has exactly arm64-v8a native code. This valid APK
+also has other-ABI plugin libraries, so that helper would reject it. The helper
+was not run, the accepted APK was verified directly, and no source/workflow change
+was made under documentation-only scope. Future artifact CI must verify/fix that
+packaging assumption separately if it produces the same library layout; a current
+green demo artifact is not claimed. This does not affect the installed APK.
 
-## Git and progress
+Remaining work is external GitHub publication/remote status verification and any
+separately scoped CI packaging adjustment. It is not unfinished demo application
+implementation or physical acceptance. No time estimate is asserted for restoring
+connectivity/authentication under these safety constraints.
 
-The original branch, commits, untracked pause checkpoint and full-stack report
-were preserved. The old checkpoint is archived under docs/checkpoints. Source,
-workflow and documentation changes are reviewed before targeted staging. APKs,
-SQLite/sidecars, private photos, local settings, keys and tooling/build outputs are
-ignored. A secret scan checks eligible source/history without printing values.
-No main merge or force push is authorized or performed.
+## Closure checks and limitations
 
-Source and workflow commits are `24db598` and `4af1a84`. A normal feature-branch
-push failed with `Could not resolve host: github.com`; no credential helper or
-prompt was used and no global Git configuration was changed. Documentation is
-committed locally after recording that failure. No repeated push or main merge
-was attempted.
+Documentation changes are reviewed with Git diff checks and local link checks;
+secret/ignore review excludes APKs, databases/sidecars, captured/private photos,
+keys and local credentials. No code/tests/dependencies/workflows are changed.
+Existing APK checksum, byte count and modification time are checked again after
+closure to confirm preservation. Free storage was approximately 15 GiB at start and 16 GiB at final check;
+no cleanup is needed or performed. No Keychain/security commands, helper changes,
+sudo, system/proxy/DNS/certificate changes, global tool installs, Docker/database
+operations or device/emulator sessions were performed by Codex.
 
-Git delivery status is recorded in [implementation-checkpoint.md](implementation-checkpoint.md),
-including local hashes and the latest normal push result. Shell GitHub DNS access
-failed and no GitHub connection has been confirmed. Local source work does not
-claim remote CI success.
+The demo is debug-signed with public ADMIN credentials, one current technician
+registration, and app-private but application-unencrypted SQLite/photo data.
+Clearing app storage or uninstalling removes demo data; multi-phone data sync is
+not provided. Production release signing, backend deployment/recovery, real
+Firebase push and advanced background sync remain outside the agreed learning
+scope, not pending acceptance criteria. The existing full-stack report is archived
+at [checkpoints/fullstack-report-pre-demo-2026-12-22.md](checkpoints/fullstack-report-pre-demo-2026-12-22.md).
 
-Current milestone estimates (not checklist acceptance): full-stack implementation
-86% (unchanged external acceptance gaps); standalone demo implementation about
-90%; APK delivery 35% (configuration prepared, binary absent); GitHub readiness
-about 65% (source/workflow ready, remote delivery blocked). Overall standalone
-delivery is approximately 75%, with acceptance withheld for the APK and phone.
-After host/remote execution is available, allow roughly 30–60 minutes for standard
-verification, one successful build, artifact checks and delivery; phone acceptance
-is a separate user step. No reliable completion time is possible while the host
-restriction remains.
+**Final scope status: standalone demo software, APK delivery and the supplied
+28-item physical acceptance are complete. Local documentation closure is complete;
+GitHub source publication and current remote CI verification remain blocked.**

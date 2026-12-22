@@ -1,5 +1,94 @@
 # AssetCare standalone demo checkpoint
 
+## Current closure — standalone demo accepted; GitHub delivery blocked
+
+This section supersedes all older blocked-build, pending-phone and percentage
+statements below. The demo application is complete. Do not add features, rerun
+completed implementation or rebuild/delete/replace the accepted APK for closure.
+
+### Final results and attribution
+
+- User-reported normal-Terminal Flutter analysis: passed.
+- User-reported standard Flutter tests: 101 passed, 1 skipped. The sole explicit
+  source skip is the demo startup widget test with `skip: !AppMode.demo` in
+  mobile/test/demo_startup_test.dart. Default fullstack tests intentionally skip
+  that case; no new per-test Terminal log or demo-defined rerun is claimed.
+- User-reported APK build: successful, 159.2 seconds, rounded size 116 MB.
+- User-performed Vivo acceptance: **28/28 passed**, including the entire workflow
+  in airplane mode without a backend. Full verbatim item list is recorded in
+  [physical-device-testing.md](physical-device-testing.md). Codex did not perform
+  or observe those phone tests. Exact model/Android version/test timestamp were
+  not supplied separately; no extra negative-case physical passes are inferred.
+
+### Independently verified existing APK
+
+- Path: /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk/app-debug.apk
+- Size: 122,021,853 bytes; 116.369 MiB; 122.022 decimal MB.
+- SHA-256: 965f001dd8c024567eb79d756494243571d8b4be034c2d13edc5378c1085e617
+- Application ID: com.assetcare.assetcare.demo; label AssetCare Demo.
+- Version name/code: 0.3.0 / 3. Minimum/target/compile API: 24 / 36 / 37.
+- Debuggable; apksigner validates APK Signature Scheme v2, one Android Debug signer.
+- Signer certificate SHA-256: 94d21b77e1689c3b3bcc0750b3f3579a745693cc1d99c7146055f2588818a8e9
+- Flutter engine exists only in lib/arm64-v8a. ARMv7 and x86-64 plugin libraries
+  are also bundled; do not call this an ARM64-only archive or promise other ABIs.
+- Compiled FirebaseInitProvider enabled flag is false.
+- These are read-only aapt/apksigner/ZIP/SHA-256 checks. No build, signing, APK copy
+  or modification occurred. Original modification time at start: 1797960380453922055 ns.
+- Last implementation commit: 3c4895744e631d76b393b7e05e50978f9fa5c930. Tree clean
+  at closure start. No binary-embedded Git commit provenance is asserted.
+
+### Documentation-only closure
+
+Updated README.md, docs/demo-mode.md, docs/final-project-report.md and this
+checkpoint; created docs/physical-device-testing.md. Includes demo credentials,
+architecture, install/transfer instructions, optional sanitized screenshot
+instructions, exact artifact metadata, skipped-test explanation and evidence
+attribution. Existing application source/tests/tools/workflows remain unchanged.
+No screenshots or private phone data were imported into Git.
+
+### GitHub status and safe remaining work
+
+- Repository: https://github.com/boomadevi-1904/AssetCare.git
+- Branch: feat/complete-assetcare-mvp. Closure-start HEAD: 3c4895744e631d76b393b7e05e50978f9fa5c930.
+- Cached origin branch: 7e70e2695cd26d3ccbab97a8014dd92a7bfc4bd4; seven ahead at
+  closure start. A cached ref is not a live remote verification.
+- Connectivity probe failed: `curl: (6) Could not resolve host: github.com`.
+  Public API/branch/Actions web lookups were also inaccessible. Current remote
+  commit and Actions status are unverified; no CI/artifact success is inferred.
+- Existing configured helper is osxkeychain; not invoked or changed. No token
+  environment credential is present. No Keychain access or authentication/push
+  was attempted in this closure. Do not change helpers, credentials, DNS, proxy,
+  certificates or system settings to work around this restriction.
+- Optional CI packaging limitation: existing package_apk.py demands an archive
+  with exactly one native ABI and would reject this accepted APK's extra plugin
+  libraries. It was not run or modified. Verify/correct that assumption separately
+  only if a future CI artifact build needs it; do not rebuild the accepted APK.
+- Local documentation is committed; obtain its final hash with git log -1.
+  Preserve all commits. Publish normally to the same feature branch only when
+  connectivity and an authorized authentication route respecting the no-Keychain
+  restriction are available. No force push or automatic main merge.
+- Once publication is possible, compare the remote branch hash with local HEAD
+  and inspect Actions for that actual commit. Do not claim current status from
+  old candidate CI runs. No phone is needed for GitHub publication.
+
+Closure checks passed: local Markdown links resolve; physical report has exactly
+28 numbered user-performed PASS rows; targeted source/history secret scan passed
+for 245 eligible paths; Git diff whitespace check passed. The APK checksum,
+122,021,853-byte size and original modification time are unchanged. Only the five
+listed documentation files are committed. No latest automated test/build rerun
+or phone operation was performed during closure.
+
+Available storage at final check: ~16 GiB (~15 GiB at start). No cleanup,
+Keychain/security commands, cache/database/
+Docker/SDK changes, tool installs, device/emulator sessions or rebuilds were
+performed. Standalone implementation/APK/user physical acceptance are complete;
+remaining items concern GitHub publication/current CI, not demo functionality.
+
+---
+
+## Historical checkpoint entries (superseded by closure above)
+
+
 ## Latest continuation — targeted Android Kotlin build-script fix
 
 The user ran the standard checks in normal macOS Terminal after the prior

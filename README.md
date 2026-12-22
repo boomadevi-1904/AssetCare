@@ -1,50 +1,131 @@
 # AssetCare
 
-AssetCare is a green-and-white Flutter application for learning asset inspection.
-Version **0.3.0+3** adds an explicit standalone Android demo while preserving the
-existing full-stack application and backend.
+**Standalone demo complete and accepted on the user's Vivo Android phone.**
+Version **0.3.0+3** preserves the existing full-stack implementation and adds an
+explicit offline learning mode. The user reports analysis passed, **101 standard
+Flutter tests passed / 1 skipped**, a successful **159.2-second** APK build, and
+**28/28 physical acceptance checks passed**, including the entire workflow in
+airplane mode. These are user-performed results; Codex independently inspected
+the existing APK file and signature, not the phone.
 
-## Standalone Android demo
+## Completed demo features
 
-Build with `--dart-define=APP_MODE=demo`. The installed demo uses SQLite and private
-photo storage. It needs no backend, PostgreSQL, MinIO, Docker, Firebase, internet,
-USB or connection to the development Mac. Its package ID is
-`com.assetcare.assetcare.demo`, separate from the original application.
+- Green/white Material UI, clear Demo Mode label and actual local dashboard counts.
+- ADMIN login; technician creation, one-time activation codes, six-digit PIN setup
+  and login, optional real biometric unlock, reset and account lifecycle controls.
+- Local asset creation/editing/lifecycle, QR generation and actual camera scanning.
+- Camera inspection photos, real GPS or explicit unavailable handling, condition,
+  remarks, maintenance flag, drafts and local submission/history.
+- ADMIN views inspections/private photos and approves or rejects; technicians see
+  updated decisions and persistent local notifications.
+- SQLite records and application-private photos survive restart and role changes.
+  No backend, PostgreSQL, MinIO, Docker, Firebase, internet, USB or Mac connection
+  is required to use the installed demo.
 
-**Demo administrator:** `admin@assetcare.demo` / `DemoAdmin@123`. Create technicians
-inside the app, generate a local activation code and choose a six-digit PIN;
-there is no pre-provisioned technician or default PIN.
+The exact **28/28 user acceptance report** is in
+[physical-device-testing.md](docs/physical-device-testing.md). Extra negative or
+reset test scenarios are not claimed as physical passes unless listed there.
 
-Admin/technician onboarding, assets/QR, photo inspections, optional actual GPS,
-local approval/rejection, dashboards, history and persistent in-app notifications
-reuse the existing screens. A Demo Mode banner identifies local data. Server-only
-actions are hidden. Real camera/GPS/scanner/biometrics require phone acceptance.
+## Demo credentials
 
-```sh
-cd mobile
-flutter test --concurrency=1
-flutter test --concurrency=1 --dart-define=APP_MODE=demo test/demo_startup_test.dart
-df -h .
-flutter build apk --debug --target-platform android-arm64 --dart-define=APP_MODE=demo
-python3 tool/package_apk.py --mode demo
+| Role | Login |
+| --- | --- |
+| ADMIN | `admin@assetcare.demo` / `DemoAdmin@123` |
+| Technician | Create inside ADMIN, issue an activation code, activate using that phone/code and choose a six-digit PIN. No default technician or PIN exists. |
+
+These intentionally public credentials belong only to the learning demo.
+
+## Verified APK and installation
+
+The accepted APK is preserved at:
+
+```text
+/Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-**Delivery is currently blocked by host sandbox restrictions:** analysis/format
-are clean and local automated headless checks pass, but Gradle cannot create its
-normal file-lock socket. No new APK exists. Shell access to GitHub also fails DNS.
-Do not use an older full-stack APK as the demo deliverable.
+| Verified from the existing file | Value |
+| --- | --- |
+| Application / label | `com.assetcare.assetcare.demo` / AssetCare Demo |
+| Version | `0.3.0`, code `3` (`0.3.0+3`) |
+| Size | **122,021,853 bytes**, 116.369 MiB (user's rounded report: 116 MB) |
+| Android compatibility | Minimum API 24 (Android 7.0); target API 36 |
+| Runtime / build | ARM64 Flutter engine; debuggable APK |
+| Signature | Android Debug certificate; APK signature scheme v2 verified |
 
-After a successful build, the APK will be
-`mobile/build/app/outputs/flutter-apk/app-debug.apk`. Open its folder with:
+SHA-256:
+
+```text
+965f001dd8c024567eb79d756494243571d8b4be034c2d13edc5378c1085e617
+```
+
+The APK also bundles ARMv7/x86-64 plugin libraries. It is not an ARM64-only archive;
+only ARM64 contains the Flutter engine. No broader device/ABI acceptance is claimed.
 
 ```sh
 open /Users/grootan/Documents/Flutter/AssetCare/mobile/build/app/outputs/flutter-apk
 ```
 
-See [demo credentials, architecture, transfer/install instructions and manual phone
-checklist](docs/demo-mode.md), [actual results](docs/final-project-report.md) and
-[resumable checkpoint](docs/implementation-checkpoint.md). Physical Vivo testing
-is pending and does not require a connected phone during development.
+Transfer this exact APK through Google Drive or another trusted private transfer,
+open it on the Vivo and follow Android's installation prompts. If requested, allow
+installation from the specific transfer/file-manager app you trust. A future
+GitHub Actions artifact must match a verified successful run and commit before use;
+its ZIP must be extracted to obtain the APK. No USB debugging or connected Mac is
+needed. The `.demo` package can coexist with the original full-stack app. Clearing
+app data or uninstalling destroys local demo records; neither is needed here.
+
+No rebuild is needed for this accepted artifact. Reproduction instructions and
+read-only verification commands are in [demo-mode.md](docs/demo-mode.md).
+
+## Demo architecture
+
+```mermaid
+flowchart LR
+  Screens[Existing Flutter screens and Provider] --> Mode{APP_MODE}
+  Mode -->|demo| Local[DemoGateway and local submission adapter]
+  Local --> SQLite[(Separate demo SQLite database)]
+  Local --> Photos[Application-private photos]
+  Local --> Auth[Android secure storage]
+  Mode -->|fullstack default| API[Existing Dio and Express services]
+```
+
+`--dart-define=APP_MODE=demo` selects the local implementation and separate package
+ID, SQLite database, photo namespace and secure keys. It skips Firebase, backend
+health checks and server synchronization. ADMIN and technicians share local
+business records with role/owner checks. SQLite and photo files are not encrypted
+by the app; Android private storage and disabled backups provide app isolation.
+One technician registration is retained at a time; activating another technician
+replaces that login registration without deleting business records.
+
+## Screenshots
+
+No screenshots were captured or fabricated during closure. To add documentation
+images later, use the Vivo's screenshot control with sample demo data and transfer
+sanitized UI images into `docs/screenshots/`. Suggested names: `demo-dashboard.png`,
+`demo-assets.png`, `demo-qr.png`, `demo-inspection.png`, `demo-review.png` and
+`demo-notifications.png`. Crop/blur real identities, activation codes, PINs, exact
+GPS and company/private evidence. Keep raw captured inspection photos outside Git.
+Only add reviewed, sanitized UI screenshots; for example, once a file exists:
+
+```markdown
+![Demo dashboard](docs/screenshots/demo-dashboard.png)
+```
+
+## Closure and GitHub status
+
+The standalone demo scope is **complete**, including user physical acceptance.
+Current GitHub delivery is **blocked**: the closure environment's connectivity
+probe returned `curl: (6) Could not resolve host: github.com`; public branch/Actions
+lookups were also inaccessible. The configured helper is `osxkeychain`, so it was
+not invoked under the no-Keychain restriction. No helper/settings were changed,
+and no push/authentication was attempted during closure. Local commits are safe;
+remote HEAD and current Actions status remain unverified. This does not block
+installation or offline use of the accepted APK.
+
+Repository: [boomadevi-1904/AssetCare](https://github.com/boomadevi-1904/AssetCare).
+Branch: `feat/complete-assetcare-mvp`. See the [final report](docs/final-project-report.md)
+and [checkpoint](docs/implementation-checkpoint.md) for evidence, provenance and
+remaining GitHub-only work. Backend deployment, Firebase push, production signing
+and advanced synchronization are outside this completed demo.
 
 ## Preserved full-stack mode
 
@@ -55,7 +136,7 @@ signing and Firebase delivery are outside this demo task. The historical full-st
 report is [preserved here](docs/checkpoints/fullstack-report-pre-demo-2026-12-22.md).
 The following sections describe that retained full-stack setup.
 
-## Features
+## Full-stack features
 
 - ADMIN password login, revocable sessions, asset CRUD/search/filter/QR and
   soft deactivation; administrator-managed technician lifecycle.
@@ -72,7 +153,7 @@ The following sections describe that retained full-stack setup.
 - Unit/API, SQL integration/concurrency, SQLite/filesystem and mocked Flutter UI
   tests; GitHub Actions definitions for backend, Flutter/web and Android artifacts.
 
-## Stack and architecture
+## Full-stack technology and architecture
 
 Flutter 3.50.2 / Dart 3.14.2, Material 3 (this SDK's material_ui imports), Provider,
 Dio, flutter_secure_storage, mobile_scanner, image_picker, geolocator,
@@ -174,10 +255,9 @@ flutter build web --no-wasm-dry-run --dart-define=API_BASE_URL=http://127.0.0.1:
 python3 tool/package_apk.py
 ```
 
-Check disk first. Intended debug APK output is
-mobile/build/app/outputs/flutter-apk/app-debug.apk; its current availability and
-checksum are reported only after an actual successful build. APKs are ignored by
-Git. [CI](docs/ci-cd.md) packages version/commit/checksum artifacts without public
+These full-stack build commands are for future development and write the same
+APK output path. Do not run them over the accepted demo APK during closure. APKs
+remain ignored by Git; the accepted binary and checksum are recorded above. [CI](docs/ci-cd.md) packages version/commit/checksum artifacts without public
 deployment or release publishing. Workflows are not successful runs until verified
 on [GitHub Actions](https://github.com/boomadevi-1904/AssetCare/actions).
 
@@ -198,8 +278,8 @@ Firebase. Real delivery requires configuration and physical phone verification.
 
 Important limits: archived local-only storage and four remaining dependency
 findings; unencrypted private SQLite/photos; bounded biometric-only offline access;
-foreground sync without continuous-background guarantees; pending physical/real
-FCM acceptance; original Docker storage recovery; HTTPS and authorized signing
+foreground sync without continuous-background guarantees; full-stack hardware/real
+FCM acceptance outside the completed standalone demo; original Docker storage recovery; HTTPS and authorized signing
 required before release. Do not uninstall or clear storage with pending work.
 Historical [Day 1](docs/day1-report.md), [Day 2](docs/day2-report.md) and
 [Day 3](docs/day3-report.md) reports retain historical results and scope.
